@@ -358,13 +358,14 @@ function tagHTML(ids){ return (ids||[]).map(tagById).filter(Boolean).map(t=>`<sp
 const accById = id=>id?db.accounts.find(a=>a.id===id):null;
 const mainAcc = ()=>db.accounts.find(a=>a.main)||db.accounts[0]||null;
 const validAcc = id=>accById(id)?id:(mainAcc()?mainAcc().id:null);
-// movimentos que mexem no saldo: gastos, contas pagas e receitas recebidas a partir da data de início do banco
+// movimentos que mexem no saldo: todo gasto, conta paga ou receita recebida ligado ao banco (qualquer data).
+// Lançamentos antigos/importados ficam sem banco e não entram.
 function accMovements(id){
   const a=accById(id); if(!a) return [];
-  const since=a.since||'0000-00-00', mv=[];
-  db.expenses.forEach(e=>{ if(e.account===id&&e.date>=since){ const c=CAT[e.category]||CAT.outros; mv.push({date:e.date,amount:-e.amount,label:e.desc||c.name,icon:c.emoji,ord:e.created||0}); } });
-  Object.entries(db.payments).forEach(([k,p])=>{ const d=String(p.at||'').slice(0,10); if(p.account===id&&d>=since){ const [bid,ym]=k.split('|'); const b=db.bills.find(x=>x.id===bid); mv.push({date:d,amount:-p.amount,label:(b?b.name:'Conta')+' · '+monthShort(ym),icon:'📅',ord:0}); } });
-  Object.entries(db.receipts).forEach(([k,r])=>{ const d=String(r.at||'').slice(0,10); if(r.account===id&&d>=since){ const [iid,ym]=k.split('|'); const i=db.incomes.find(x=>x.id===iid); mv.push({date:d,amount:r.amount,label:(i?i.name:'Receita')+' · '+monthShort(ym),icon:'💵',ord:0}); } });
+  const mv=[];
+  db.expenses.forEach(e=>{ if(e.account===id){ const c=CAT[e.category]||CAT.outros; mv.push({date:e.date,amount:-e.amount,label:e.desc||c.name,icon:c.emoji,ord:e.created||0}); } });
+  Object.entries(db.payments).forEach(([k,p])=>{ const d=String(p.at||'').slice(0,10); if(p.account===id){ const [bid,ym]=k.split('|'); const b=db.bills.find(x=>x.id===bid); mv.push({date:d,amount:-p.amount,label:(b?b.name:'Conta')+' · '+monthShort(ym),icon:'📅',ord:0}); } });
+  Object.entries(db.receipts).forEach(([k,r])=>{ const d=String(r.at||'').slice(0,10); if(r.account===id){ const [iid,ym]=k.split('|'); const i=db.incomes.find(x=>x.id===iid); mv.push({date:d,amount:r.amount,label:(i?i.name:'Receita')+' · '+monthShort(ym),icon:'💵',ord:0}); } });
   return mv.sort((x,y)=>y.date.localeCompare(x.date)||y.ord-x.ord);
 }
 const accBalance = id=>{ const a=accById(id); return a?Math.round(((a.initial||0)+accMovements(id).reduce((s,m)=>s+m.amount,0))*100)/100:0; };
@@ -819,7 +820,7 @@ function accForm(a){
   const cur=isNew?0:accBalance(a.id);
   const body=`<form autocomplete="off">
     <div class="form"><div class="amount-field"><span>Quanto você tem nele hoje?</span><input name="balance" inputmode="decimal" placeholder="R$ 0,00" value="${isNew?'':(cur<0?'-':'')+moneyInput(Math.abs(cur))}"></div></div>
-    <p class="hint">${isNew?'A partir de agora, gastos, contas pagas e receitas recebidas atualizam esse saldo. O que você já importou ou lançou antes não muda o valor.':'Mudar o valor ajusta o saldo para bater com o seu extrato do banco.'}</p>
+    <p class="hint">${isNew?'A partir de agora, todo gasto, conta paga ou receita recebida que você lançar neste banco atualiza o saldo. O que já estava lançado antes não muda o valor.':'Mudar o valor ajusta o saldo para bater com o seu extrato do banco.'}</p>
     <div class="form">
       <div class="field"><label>Nome</label><input name="name" placeholder="Ex.: Nubank, Carteira" value="${esc(a.name)}" maxlength="30"></div>
       <div class="field">${segField('main',[['1','Banco principal'],['0','Secundário']],a.main?'1':'0')}</div>
