@@ -205,7 +205,7 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
 .actions button.cancel{font-weight:600}
 .actions button.danger{color:var(--red)}
 #toast{position:fixed;left:50%;top:calc(var(--sat) + 10px);transform:translate(-50%,-150%);z-index:60;background:var(--card);color:var(--label);
-  padding:10px 18px;border-radius:99px;font-size:15px;font-weight:500;box-shadow:0 8px 30px rgba(0,0,0,.18);transition:transform .35s cubic-bezier(.2,.9,.3,1);white-space:nowrap}
+  padding:10px 18px;border-radius:99px;font-size:15px;font-weight:500;box-shadow:0 8px 30px rgba(0,0,0,.18);transition:transform .35s cubic-bezier(.2,.9,.3,1);width:max-content;max-width:calc(100% - 32px);text-align:center;border-radius:18px}
 #toast.show{transform:translate(-50%,0)}
 </style>
 </head>
@@ -231,6 +231,7 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
 </nav>
 <div id="toast"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
+<input type="file" id="csvFile" accept=".csv,text/csv,text/plain" hidden>
 
 <script>
 'use strict';
@@ -568,6 +569,7 @@ function renderMore(){
   <div class="card list plain">
     <div class="row" data-action="export"><div class="avatar">📤</div><div class="main"><div class="t">Exportar backup</div><div class="s">Salvar arquivo .json</div></div>${ICON.chev}</div>
     <div class="row" data-action="import"><div class="avatar">📥</div><div class="main"><div class="t">Importar backup</div><div class="s">Restaurar de um arquivo</div></div>${ICON.chev}</div>
+    <div class="row" data-action="import-csv"><div class="avatar">📊</div><div class="main"><div class="t">Importar planilha (CSV)</div><div class="s">De outro app ou do Excel</div></div>${ICON.chev}</div>
   </div>
   <p class="hint" style="margin:8px 0 0"><span id="sync">${syncText()}</span> · ${counts}.</p>
 
@@ -579,7 +581,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar todos os dados</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v1.1</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v1.2</p>`;
   deskButton();
 }
 
@@ -835,6 +837,8 @@ const actions={
   'del-tag':el=>confirmDanger('A tag será removida das contas e gastos.','Excluir tag',()=>{ const id=el.dataset.id; db.tags=db.tags.filter(x=>x.id!==id); [...db.bills,...db.expenses].forEach(x=>x.tags=(x.tags||[]).filter(t=>t!==id)); save(); while(sheets.length) closeSheet(sheets[sheets.length-1]); render(); toast('Tag excluída'); }),
   'export':()=>exportData(),
   'import':()=>$('#importFile').click(),
+  'import-csv':()=>$('#csvFile').click(),
+  'csv-pick':el=>el.classList.toggle('on'),
   'reset':()=>confirmDanger('Isso apaga TODOS os dados deste aparelho. Faça um backup antes.','Apagar tudo',()=>{ db=blank(); save(); render(); toast('Dados apagados'); }),
   'load-demo':()=>{ loadDemo(); render(); toast('Exemplo carregado'); },
 };
@@ -857,6 +861,118 @@ $('#importFile').addEventListener('change',async e=>{
   try{ const d=JSON.parse(await f.text()); if(!d.version||!Array.isArray(d.bills)) throw 0;
     confirmDanger('Os dados atuais serão substituídos pelo backup.','Restaurar backup',()=>{ db=Object.assign(blank(),d); save(); render(); toast('Backup restaurado'); });
   }catch(err){ toast('Arquivo inválido'); }
+});
+
+
+/* ============ Importar planilha CSV ============ */
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+function parseCSV(text){
+  text=text.replace(/^﻿/,'');
+  const first=text.split(/\r?\n/)[0]||'', cnt=ch=>first.split(ch).length-1;
+  const sep=cnt('\t')>Math.max(cnt(';'),cnt(','))?'\t':cnt(';')>=cnt(',')?';':',';
+  const rows=[]; let row=[], f='', q=false;
+  for(let i=0;i<text.length;i++){ const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=c; }
+    else if(c==='"') q=true;
+    else if(c===sep){ row.push(f); f=''; }
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n') i++; row.push(f); rows.push(row); row=[]; f=''; }
+    else f+=c;
+  }
+  if(f||row.length){ row.push(f); rows.push(row); }
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+const CAT_ALIASES={alimentacao:'alimentacao',comida:'alimentacao',restaurante:'alimentacao',lanche:'alimentacao',mercado:'mercado',supermercado:'mercado',
+  transporte:'transporte',combustivel:'combustivel',gasolina:'combustivel',moradia:'moradia',aluguel:'moradia',casa:'casa','contas casa':'casa',
+  saude:'saude',farmacia:'saude',educacao:'educacao',lazer:'lazer',compras:'compras',vestuario:'compras',assinatura:'assinaturas',assinaturas:'assinaturas',
+  cartao:'cartao','cartao de credito':'cartao',emprestimo:'emprestimo',emprestimos:'emprestimo',dividas:'emprestimo',pet:'pets',pets:'pets'};
+const mapCat=s=>{ const n=norm(s); return CAT_ALIASES[n]||(CAT[n]?n:'outros'); };
+function parseDate(s){
+  s=String(s||'').trim(); let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
+  if(m){ let y=+m[3]; if(y<100) y+=2000; return `${y}-${pad(+m[2])}-${pad(+m[1])}`; }
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m?`${m[1]}-${m[2]}-${m[3]}`:null;
+}
+function mapMethod(s){ const n=norm(s); if(n.includes('pix')) return 'Pix'; if(n.includes('debito')) return 'Débito'; if(n.includes('credito')||n.includes('cartao')) return 'Crédito'; if(n.includes('dinheiro')||n.includes('especie')) return 'Dinheiro'; return ''; }
+
+function analyzeCSV(text){
+  const rows=parseCSV(text); if(rows.length<2) throw new Error('A planilha está vazia.');
+  const h=rows[0].map(norm), col=(...ns)=>h.findIndex(x=>ns.some(n=>x===n||x.startsWith(n)));
+  const ci={date:col('data','date','vencimento'),desc:col('descricao','descri','nome','historico','titulo','lancamento'),cat:col('categoria'),
+    val:col('valor','quantia','amount'),type:col('tipo'),method:col('carteira','forma','pagamento','metodo','meio'),note:col('observacao','obs','nota','status')};
+  if(ci.date<0||ci.val<0) throw new Error('Não encontrei as colunas de Data e Valor.');
+  const items=[];
+  rows.slice(1).forEach(r=>{
+    const date=parseDate(r[ci.date]); const raw=String(r[ci.val]||'').trim(); const v=parseMoney(raw);
+    if(!date||!v) return;
+    const t=ci.type>=0?norm(r[ci.type]):'';
+    const income=t?/receita|entrada|ganho|income/.test(t):raw.startsWith('+');
+    items.push({date,desc:String(ci.desc>=0?r[ci.desc]:'').trim(),cat:ci.cat>=0?r[ci.cat]:'',amount:Math.abs(v),income,
+      method:ci.method>=0?mapMethod(r[ci.method]):'',paid:ci.note>=0&&/\bpag[ao]\b/.test(norm(r[ci.note]))});
+  });
+  if(!items.length) throw new Error('Nenhum lançamento válido encontrado.');
+  const exps=items.filter(i=>!i.income), incs=items.filter(i=>i.income);
+  const lastMonth=items.reduce((m,i)=>i.date.slice(0,7)>m?i.date.slice(0,7):m,'');
+  const groups={}; exps.forEach(e=>{ const k=norm(e.desc); if(k)(groups[k]=groups[k]||[]).push(e); });
+  // conta recorrente = mesmo nome em 2+ meses e marcada como "conta paga" em algum deles
+  const recurring=Object.values(groups).filter(g=>new Set(g.map(e=>e.date.slice(0,7))).size>=2&&g.some(e=>e.paid)).map(g=>{
+    g.sort((a,b)=>a.date.localeCompare(b.date)); const last=g[g.length-1], lm=last.date.slice(0,7);
+    return {name:last.desc,rows:g,amount:last.amount,dueDay:+last.date.slice(8),start:g[0].date.slice(0,7),end:lm<lastMonth?lm:null,
+      category:mapCat(last.cat),months:new Set(g.map(e=>e.date.slice(0,7))).size};
+  }).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+  return {exps,incs,recurring,lastMonth,firstMonth:items.reduce((m,i)=>i.date.slice(0,7)<m?i.date.slice(0,7):m,lastMonth)};
+}
+
+function applyCSV(an, selected){
+  const inBills=new Set(); let nb=0,ne=0,ni=0,dup=0;
+  an.recurring.forEach((r,i)=>{
+    if(!selected.has(i)) return;
+    let b=db.bills.find(x=>norm(x.name)===norm(r.name));
+    if(!b){ b={id:uid(),created:Date.now(),name:r.name,amount:r.amount,type:'fixa',start:r.start,end:r.end,dueDay:r.dueDay,installments:null,
+      category:r.category,tags:[],notes:'Importada de planilha'}; db.bills.push(b); nb++; }
+    else if(r.start<b.start) b.start=r.start;
+    const byM={}; r.rows.forEach(e=>{ const m=e.date.slice(0,7); byM[m]=(byM[m]||0)+e.amount; inBills.add(e); });
+    Object.entries(byM).forEach(([m,v])=>{ db.payments[b.id+'|'+m]={at:`${m}-${pad(Math.min(r.dueDay,daysIn(m)))}`,amount:Math.round(v*100)/100}; });
+  });
+  // ignora só o que já existia antes (lançamentos iguais dentro da planilha são mantidos)
+  const counter=list=>{ const m=new Map(); list.forEach(k=>m.set(k,(m.get(k)||0)+1)); return m; };
+  const ek=e=>e.date+'|'+norm(e.desc)+'|'+e.amount, have=counter(db.expenses.map(ek));
+  an.exps.forEach(e=>{
+    if(inBills.has(e)) return; const k=ek(e); if(have.get(k)){ have.set(k,have.get(k)-1); dup++; return; }
+    db.expenses.push({id:uid(),created:Date.now(),desc:e.desc,amount:e.amount,date:e.date,category:mapCat(e.cat),method:e.method||'Pix',tags:[]}); ne++;
+  });
+  const ik=i=>i.month+'|'+norm(i.name)+'|'+i.amount, haveI=counter(db.incomes.filter(i=>i.type==='unica').map(ik));
+  an.incs.forEach(r=>{
+    const inc={id:uid(),name:r.desc||'Receita',amount:r.amount,type:'unica',month:r.date.slice(0,7),day:+r.date.slice(8),start:null,end:null};
+    const k=ik(inc); if(haveI.get(k)){ haveI.set(k,haveI.get(k)-1); dup++; return; } db.incomes.push(inc); ni++;
+  });
+  save(); render();
+  return {nb,ne,ni,dup};
+}
+
+function csvPreview(an){
+  const sum=a=>a.reduce((s,x)=>s+x.amount,0);
+  const body=`<div class="card"><div class="stat-grid">
+      <div><span>Gastos</span><b class="num">${an.exps.length}</b></div><div><span>Total gasto</span><b class="num">${money(sum(an.exps))}</b></div>
+      <div><span>Receitas</span><b class="num">${an.incs.length}</b></div><div><span>Período</span><b>${monthShort(an.firstMonth)} a ${monthShort(an.lastMonth)}</b></div>
+    </div></div>
+    ${an.recurring.length?`<div class="section-title">Contas que se repetem</div>
+    <p class="hint" style="margin:0 0 10px">Viram <b>contas mensais</b>, com os meses da planilha já marcados como pagos. Desmarque o que não for conta fixa.</p>
+    <div class="card list">${an.recurring.map((r,i)=>`<div class="row"><button class="check on" data-action="csv-pick" data-i="${i}" aria-label="Incluir como conta">${ICON.check}</button>
+      <div class="main"><div class="t">${(CAT[r.category]||CAT.outros).emoji} ${esc(r.name)}</div><div class="s">${r.months} meses · ${monthShort(r.start)} a ${r.end?monthShort(r.end):'hoje'} · dia ${r.dueDay}</div></div>
+      <div class="v num">${money(r.amount)}</div></div>`).join('')}</div>`:''}
+    <p class="hint" style="margin:14px 0 0">Os outros gastos entram como <b>despesas</b> no dia em que aconteceram e as receitas como <b>receitas do mês</b>. Lançamentos que já existem no app são ignorados, então pode importar de novo sem duplicar.</p>`;
+  openSheet({title:'Importar planilha',body,saveLabel:'Importar',onSave:sh=>{
+    const sel=new Set($$('.check.on[data-i]',sh).map(b=>+b.dataset.i));
+    const r=applyCSV(an,sel);
+    toast(`Importado: ${r.nb} contas, ${r.ne} gastos, ${r.ni} receitas`+(r.dup?` (${r.dup} repetidos ignorados)`:''));
+  }});
+}
+$('#csvFile').addEventListener('change',async e=>{
+  const f=e.target.files[0]; if(!f) return; e.target.value='';
+  try{
+    const buf=await f.arrayBuffer(); let text=new TextDecoder('utf-8').decode(buf);
+    if(text.includes('�')) text=new TextDecoder('windows-1252').decode(buf);
+    csvPreview(analyzeCSV(text));
+  }catch(err){ toast(err&&err.message?err.message:'Não consegui ler a planilha'); }
 });
 
 /* ============ Dados de exemplo ============ */
