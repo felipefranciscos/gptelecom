@@ -51,7 +51,7 @@ input,select,textarea{-webkit-user-select:text;user-select:text}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .num{font-variant-numeric:tabular-nums}
 
-#view{padding:calc(var(--sat) + 8px) 16px calc(var(--sab) + 96px);max-width:600px;margin:0 auto;min-height:100%}
+#view{padding:calc(var(--sat) + 8px) 16px calc(var(--sab) + 150px);max-width:600px;margin:0 auto;min-height:100%}
 
 /* Header */
 .nav-top{display:flex;justify-content:space-between;align-items:center;height:44px}
@@ -229,6 +229,80 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
 #toast{position:fixed;left:50%;top:calc(var(--sat) + 10px);transform:translate(-50%,-150%);z-index:60;background:var(--card);color:var(--label);
   padding:10px 18px;border-radius:99px;font-size:15px;font-weight:500;box-shadow:0 8px 30px rgba(0,0,0,.18);transition:transform .35s cubic-bezier(.2,.9,.3,1);width:max-content;max-width:calc(100% - 32px);text-align:center;border-radius:18px}
 #toast.show{transform:translate(-50%,0)}
+
+/* ============ Assessor animado ============ */
+.bot{position:relative;width:64px;height:64px;flex:none;animation:botFloat 3.6s ease-in-out infinite}
+.bot svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 6px 14px rgba(94,92,230,.38))}
+.bot .b-glow{transform-box:fill-box;transform-origin:center;animation:botGlow 3.6s ease-in-out infinite}
+.bot .b-eye{transform-box:fill-box;transform-origin:center;animation:botBlink 5.2s infinite}
+.bot .b-eye+.b-eye{animation-delay:.04s}
+.bot .b-pupils{animation:botLook 9s ease-in-out infinite}
+.bot .b-mouth{transition:opacity .2s}
+.bot .b-open{opacity:0;transform-box:fill-box;transform-origin:center}
+.bot .b-happy{opacity:0;transition:opacity .2s}
+.bot .b-dots{opacity:0;transition:opacity .2s}
+.bot .b-dots circle{animation:botDot 1s ease-in-out infinite}
+.bot .b-dots circle:nth-child(2){animation-delay:.15s}.bot .b-dots circle:nth-child(3){animation-delay:.3s}
+.bot.thinking .b-pupils{animation:botThink 1.6s ease-in-out infinite}
+.bot.thinking .b-dots{opacity:1}
+.bot.talking .b-mouth{opacity:0}
+.bot.talking .b-open{opacity:1;animation:botTalk .32s ease-in-out infinite alternate}
+.bot.happy{animation:botHop .7s cubic-bezier(.3,1.6,.5,1) 2}
+.bot.happy .b-eyes{opacity:0}.bot.happy .b-happy{opacity:1}
+@keyframes botFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes botGlow{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.6;transform:scale(1.08)}}
+@keyframes botBlink{0%,44%,50%,100%{transform:scaleY(1)}47%{transform:scaleY(.08)}}
+@keyframes botLook{0%,18%,100%{transform:translate(0,0)}24%,40%{transform:translate(2.5px,-1px)}48%,64%{transform:translate(-2.5px,1px)}72%,86%{transform:translate(0,2px)}}
+@keyframes botThink{0%,100%{transform:translate(2.5px,-3px)}50%{transform:translate(-2.5px,-3px)}}
+@keyframes botTalk{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+@keyframes botHop{0%,100%{transform:translateY(0) rotate(0)}40%{transform:translateY(-10px) rotate(-6deg)}70%{transform:translateY(0) rotate(4deg)}}
+@keyframes botDot{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-3px);opacity:1}}
+
+.advisor{display:flex;gap:12px;align-items:flex-start;margin-top:14px}
+.advisor .say{flex:1;position:relative;background:var(--card);border-radius:18px;border-top-left-radius:6px;padding:12px 14px 10px;min-height:64px;box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.advisor .say .who{font-size:12px;font-weight:600;color:var(--purple);text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
+.advisor .say .txt{font-size:15px;line-height:1.4;min-height:42px}
+.advisor .say .txt.typing::after{content:'';display:inline-block;width:2px;height:1em;margin-left:2px;vertical-align:-2px;background:var(--purple);animation:caret .8s steps(1) infinite}
+.advisor .say .acts{display:flex;gap:8px;margin-top:10px}
+.advisor .say .acts button{font-size:14px;font-weight:600;padding:7px 12px;border-radius:99px;background:var(--fill);color:var(--blue)}
+.advisor .say .acts button.pri{background:linear-gradient(135deg,#5E5CE6,#AF52DE);color:#fff}
+@keyframes caret{50%{opacity:0}}
+
+.bot-fab{position:fixed;right:16px;bottom:calc(var(--sab) + 70px);z-index:19;width:60px;height:60px;border-radius:50%;padding:0;
+  transition:transform .3s cubic-bezier(.3,1.4,.5,1),opacity .2s}
+.bot-fab .bot{width:60px;height:60px}
+.bot-fab.hide{transform:scale(.4);opacity:0;pointer-events:none}
+.bot-fab .ping{position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:50%;background:var(--red);border:2px solid var(--bg);animation:ping 2s infinite}
+@keyframes ping{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+
+.chat-hero{display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 0 12px}
+.chat-hero .bot{width:84px;height:84px}
+.chat-hero .st{font-size:13px;color:var(--label2);min-height:16px}
+.bubble{animation:bubIn .28s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes bubIn{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+.ai-btn .bot{width:40px;height:40px}
+.ai-btn .bot svg{filter:none}
+.tips li{animation:bubIn .35s both}
+.tips li:nth-child(2){animation-delay:.06s}.tips li:nth-child(3){animation-delay:.12s}.tips li:nth-child(4){animation-delay:.18s}.tips li:nth-child(5){animation-delay:.24s}.tips li:nth-child(n+6){animation-delay:.3s}
+
+#view.enter>*{animation:viewIn .38s cubic-bezier(.2,.9,.3,1) both}
+#view.enter>*:nth-child(2){animation-delay:.03s}#view.enter>*:nth-child(3){animation-delay:.06s}#view.enter>*:nth-child(4){animation-delay:.09s}
+#view.enter>*:nth-child(5){animation-delay:.12s}#view.enter>*:nth-child(6){animation-delay:.15s}#view.enter>*:nth-child(n+7){animation-delay:.18s}
+@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+.celebrate{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(0,0,0,.35);opacity:0;transition:opacity .25s;overflow:hidden}
+.celebrate.show{opacity:1}
+.celebrate .box{background:var(--card);border-radius:24px;padding:22px 26px 20px;text-align:center;max-width:300px;transform:scale(.8);transition:transform .4s cubic-bezier(.3,1.5,.5,1)}
+.celebrate.show .box{transform:scale(1)}
+.celebrate .bot{width:96px;height:96px;margin:0 auto 10px}
+.celebrate b{display:block;font-size:20px;margin-bottom:4px}.celebrate p{font-size:15px;color:var(--label2)}
+.celebrate i{position:absolute;top:-12px;width:8px;height:14px;border-radius:2px;animation:confetti linear forwards}
+@keyframes confetti{to{transform:translate(var(--dx),110vh) rotate(var(--r));}}
+
+@media (prefers-reduced-motion: reduce){
+  .bot,.bot *,#view.enter>*,.bubble,.tips li,.celebrate i,.bot-fab .ping{animation:none!important}
+  .celebrate i{display:none}
+}
 </style>
 </head>
 <body>
@@ -252,6 +326,11 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
     Mais</button>
 </nav>
 <div id="toast"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <radialGradient id="botGrad" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#9D9BFF"/><stop offset=".55" stop-color="#5E5CE6"/><stop offset="1" stop-color="#A44FE0"/></radialGradient>
+  <radialGradient id="botHalo" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#8E8CFF" stop-opacity=".9"/><stop offset="1" stop-color="#8E8CFF" stop-opacity="0"/></radialGradient>
+</defs></svg>
+<button class="bot-fab hide" id="botFab" data-action="assistant" aria-label="Falar com o assessor"></button>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 <input type="file" id="csvFile" accept=".csv,text/csv,text/plain" hidden>
 
@@ -451,8 +530,11 @@ function header(title, {plus, month=true, left=''}={}){
     <div class="lbl" data-action="month-today">${monthLabel(ui.month)}${ui.month!==thisMonth()?'<small>Voltar para o mês atual</small>':''}</div>
     <button data-action="month" data-d="1" aria-label="Próximo mês">${ICON.right}</button></div>`:''}`;
 }
+let lastTab=null;
 function render(){
   cleanTags();
+  if(ui.tab!==lastTab){ lastTab=ui.tab; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); clearTimeout(render.t); render.t=setTimeout(()=>view.classList.remove('enter'),700); }
+  const fab=$('#botFab'); if(fab){ if(!fab.firstChild) fab.innerHTML=botSVG(); fab.classList.toggle('hide',ui.tab==='home'||store.loading); }
   $$('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===ui.tab));
   ({home:renderHome,bills:renderBills,expenses:renderExpenses,tags:renderTags,debts:renderDebts,more:renderMore})[ui.tab]();
   $$('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===(ui.tab==='tags'?'more':ui.tab)));
@@ -505,6 +587,7 @@ function renderHome(){
     </div>
   </div>
   ${db.accounts.length?accStrip():(!isEmpty&&!store.loading?`<button class="card pad" style="display:flex;gap:12px;align-items:center;width:100%;margin-top:12px;text-align:left" data-action="new-acc"><div class="avatar">🏦</div><div style="flex:1"><b style="font-size:16px">Adicione seu banco</b><div class="muted" style="font-size:13px">Para ver quanto você tem em conta, atualizado a cada gasto e pagamento.</div></div>${ICON.chev}</button>`:'')}
+  ${store.loading?'':advisorCard()}
   <div class="tiles">
     <button class="tile" data-action="quick-exp"><div class="ic" style="background:${hexA('#FF9500',.15)}">💸</div><span>Gasto hoje</span><b class="num">${money(todayExp)}</b></button>
     <button class="tile" data-action="go" data-tab="bills"><div class="ic" style="background:${hexA(t.lateCount?'#FF3B30':'#34C759',.15)}">${t.lateCount?'⚠️':'📅'}</div><span>${t.lateCount?t.lateCount+' atrasada'+(t.lateCount>1?'s':''):'Contas pendentes'}</span><b class="num">${t.pendingCount}</b></button>
@@ -1014,7 +1097,7 @@ function renderDebts(){
     </div>
     <div class="bar"><i style="width:${pct}%"></i></div><div class="cap" style="margin-top:6px;font-size:12px">${pct}% do caminho percorrido</div>
   </div>
-  <button class="ai-btn" data-action="assistant"><div class="ic">✨</div><div><b>Assistente de decisão</b><span>${store.sample?'Pergunte por onde começar, quanto oferecer, como negociar…':'Dicas para decidir a ordem e negociar'}</span></div></button>
+  <button class="ai-btn" data-action="assistant" data-ctx="debts">${botSVG()}<div><b>Pergunte ao seu assessor</b><span>${store.sample?'Por onde começar, quanto oferecer, como negociar…':'Dicas para decidir a ordem e negociar'}</span></div></button>
 
   <div class="section-title">Plano de quitação</div>
   <div class="card pad">
@@ -1035,7 +1118,7 @@ function renderDebts(){
   <button class="btn" style="margin-top:10px" data-action="new-debt">＋ Adicionar dívida</button>`
   :`<div class="card"><div class="empty"><div class="big">📉</div><b>Organize suas dívidas em atraso</b><br>Cadastre cada conta atrasada com o valor cobrado. Depois registre as propostas, feche acordos e acompanhe até quitar tudo.
     <button class="btn primary" data-action="new-debt">Adicionar primeira dívida</button></div></div>
-    <button class="ai-btn" data-action="assistant"><div class="ic">✨</div><div><b>Assistente de decisão</b><span>Tire dúvidas sobre como começar</span></div></button>`);
+    <button class="ai-btn" data-action="assistant" data-ctx="debts">${botSVG()}<div><b>Pergunte ao seu assessor</b><span>Tire dúvidas sobre como começar</span></div></button>`);
   const inp=$('#planMonthly'); if(inp) inp.addEventListener('change',()=>{ db.debtPlan.monthly=parseMoney(inp.value); save(); render(); });
 }
 
@@ -1094,7 +1177,7 @@ function debtDetail(id){
     <div style="height:14px"></div>
     ${st!=='quitada'?`<button class="btn" data-action="debt-log" data-id="${id}">📞 Registrar contato ou proposta</button>
     ${!ag?`<button class="btn primary" data-action="debt-agree" data-id="${id}">🤝 Fechar acordo</button><button class="btn" data-action="debt-payoff" data-id="${id}">✅ Quitei à vista</button>`:''}`:''}
-    <button class="btn" data-action="assistant" data-id="${id}" data-q="Me ajude a negociar a dívida com ${esc(d.name)}: o que devo propor e como falar com eles?">✨ Pedir ajuda ao assistente</button>
+    <button class="btn" data-action="assistant" data-id="${id}" data-q="Me ajude a negociar a dívida com ${esc(d.name)}: o que devo propor e como falar com eles?">Pedir ajuda ao assessor</button>
     <div class="section-title">Histórico</div>
     <div class="card list plain">${(d.history||[]).slice().reverse().map(h=>`<div class="row"><div class="main"><div class="t" style="white-space:normal;font-size:15px">${esc(h.text)}</div><div class="s">${new Date(h.date+'T12:00').toLocaleDateString('pt-BR')}</div></div></div>`).join('')||'<div class="empty" style="padding:16px">Sem registros.</div>'}</div>
     <div style="height:14px"></div><button class="btn" data-action="edit-debt" data-id="${id}">Editar dívida</button>`;
@@ -1159,8 +1242,79 @@ function payoffForm(d){
     const x=debtById(d.id), acc=f.elements.account.value||null, date=f.elements.date.value||today();
     db.expenses.push({id:uid(),created:Date.now(),desc:'Quitação '+x.name,amount,date,category:'emprestimo',method:'Pix',tags:[createTag(x.name).id],account:acc});
     x.status='quitada'; x.paidAmount=amount; x.paidAt=date; (x.history=x.history||[]).push({date,text:`Quitada à vista por ${money(amount)}`});
-    save(); render(); refreshDebtDetails(); toastBal(acc,'Dívida quitada 🎉');
+    save(); render(); refreshDebtDetails(); toastBal(acc,'Dívida quitada 🎉'); celebrate('Dívida quitada!',`Menos uma: ${x.name}. Bora para a próxima!`);
   }});
+}
+
+/* ============ Assessor (personagem animado) ============ */
+const botSVG=(cls='')=>`<div class="bot ${cls}"><svg viewBox="0 0 100 100" aria-hidden="true">
+  <circle class="b-glow" cx="50" cy="55" r="47" fill="url(#botHalo)"/>
+  <path d="M50 17V9" stroke="#8E8CFF" stroke-width="3" stroke-linecap="round"/><circle cx="50" cy="7" r="4.5" fill="#FFD60A"/>
+  <circle cx="50" cy="55" r="38" fill="url(#botGrad)"/>
+  <ellipse cx="37" cy="31" rx="12" ry="6" fill="#fff" opacity=".24" transform="rotate(-22 37 31)"/>
+  <rect x="22" y="39" width="56" height="30" rx="15" fill="#17163A" opacity=".92"/>
+  <g class="b-eyes"><g class="b-pupils"><ellipse class="b-eye" cx="39" cy="54" rx="5" ry="6.5" fill="#7DF9FF"/><ellipse class="b-eye" cx="61" cy="54" rx="5" ry="6.5" fill="#7DF9FF"/></g></g>
+  <path class="b-happy" d="M33 56q6-8 12 0M55 56q6-8 12 0" stroke="#7DF9FF" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <path class="b-mouth" d="M43 78q7 5 14 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <ellipse class="b-open" cx="50" cy="79" rx="6" ry="4.2" fill="#17163A"/>
+  <g class="b-dots" fill="#fff"><circle cx="74" cy="22" r="3"/><circle cx="83" cy="16" r="3"/><circle cx="92" cy="10" r="3"/></g>
+</svg></div>`;
+const sumAmt=a=>a.reduce((s,e)=>s+e.amount,0);
+function advisorLines(){
+  const L=[], m=thisMonth(), t=monthTotals(m);
+  if(!db.bills.length&&!db.expenses.length&&!db.incomes.length&&!db.debts.length)
+    return ['Oi! Eu sou seu assessor financeiro. Cadastre suas contas, receitas e gastos que eu te aviso o que vence, quanto vai sobrar e como sair das dívidas.'];
+  const late=t.bills.filter(x=>x.late);
+  if(late.length) L.push(`Atenção: ${late.length===1?`a conta <b>${esc(late[0].b.name)}</b> está atrasada`:`<b>${late.length} contas</b> estão atrasadas`} (${money(sumAmt(late))}). Vamos colocar em dia?`);
+  const soon=t.bills.filter(x=>!x.paid&&!x.late&&x.soon);
+  if(soon.length) L.push(`Vence em breve: ${soon.slice(0,3).map(x=>`<b>${esc(x.b.name)}</b> dia ${x.due}`).join(', ')}${soon.length>3?' e mais '+(soon.length-3):''}. Separe ${money(sumAmt(soon))}.`);
+  if(db.accounts.length){ const tb=totalBalance(), prev=tb+t.incPending-(t.billsTotal-t.billsPaid);
+    L.push(prev<0?`Cuidado: pelo que ainda falta pagar, sua conta pode fechar o mês em <b class="red">${money(prev)}</b>. Vale segurar os gastos variáveis.`
+      :`Se tudo seguir como está, você fecha o mês com <b>${money(prev)}</b> em conta.`);
+    const dim=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate(), left=dim-(+today().slice(8,10))+1;
+    if(prev>0&&left>1) L.push(`Para não passar do previsto, dá para gastar até <b>${money(prev/left)}</b> por dia em variáveis até o fim do mês.`);
+  } else if(t.incTotal) L.push(t.balance<0?`Suas saídas do mês passam das receitas em <b class="red">${money(-t.balance)}</b>.`:`Pelas receitas e contas do mês, sobram <b>${money(t.balance)}</b>.`);
+  const d=+today().slice(8,10), cur=sumAmt(expensesForMonth(m)), before=sumAmt(expensesForMonth(addMonths(m,-1)).filter(e=>+e.date.slice(8,10)<=d));
+  if(cur&&before){ const diff=cur-before; if(Math.abs(diff)>=1) L.push(diff>0?`Seus gastos variáveis estão <b>${money(diff)}</b> acima do mesmo período do mês passado.`:`Boa! Você gastou <b>${money(-diff)}</b> a menos em variáveis do que no mesmo período do mês passado.`); }
+  if(t.exps.length>2){ const c={}; t.exps.forEach(e=>c[e.category]=(c[e.category]||0)+e.amount); const [k,v]=Object.entries(c).sort((a,b)=>b[1]-a[1])[0], cat=CAT[k]||CAT.outros;
+    L.push(`O que mais pesou nos variáveis do mês: ${cat.emoji} <b>${cat.name}</b>, ${money(v)} (${Math.round(v/t.expTotal*100)}%).`); }
+  if(t.bills.length){ if(!t.pendingCount) L.push('Todas as contas do mês estão pagas. 👏 Mandou bem!'); else if(!late.length&&!soon.length) L.push(`Você já pagou ${Math.round(t.billsPaid/t.billsTotal*100)}% das contas do mês. Faltam ${money(t.billsTotal-t.billsPaid)}.`); }
+  const act=db.debts.filter(x=>effStatus(x)!=='quitada');
+  if(act.length){ const map=act.filter(x=>x.status==='mapear').length, plan=db.debtPlan||{}, sim=debtSim(plan.monthly||0,plan.strategy||'menor');
+    L.push(map?`Ainda falta pedir proposta para <b>${map} dívida${map>1?'s':''}</b>. Quer que eu te ajude a negociar?`
+      :sim.done&&sim.end?`No ritmo do seu plano, você fica livre das dívidas em <b>${monthLabel(sim.end).toLowerCase()}</b>.`
+      :`Você tem <b>${act.length} dívida${act.length>1?'s':''}</b> em aberto (${money(act.reduce((s,x)=>s+debtRemaining(x),0))}). Defina quanto separar por mês no painel de Dívidas.`); }
+  else if(db.debts.length) L.push('Nenhuma dívida em aberto. 🎉 Que tal começar uma reserva de emergência?');
+  return L.length?L:['Tudo tranquilo por aqui. Registre seus gastos do dia que eu acompanho para você.'];
+}
+function advisorCard(){
+  const lines=advisorLines(); ui.tipIdx=(ui.tipIdx||0)%lines.length; const txt=lines[ui.tipIdx], typed=ui.tipTyped===txt;
+  if(!typed) setTimeout(()=>typeTip(txt),60);
+  return `<div class="advisor"><div data-action="assistant">${botSVG(typed?'':'talking')}</div>
+    <div class="say"><div class="who">Seu assessor</div><div class="txt ${typed?'':'typing'}" id="tipTxt">${typed?txt:''}</div>
+    <div class="acts"><button class="pri" data-action="assistant">${store.sample?'Conversar':'Ver dicas'}</button>${lines.length>1?`<button data-action="advisor-next">Outra dica</button>`:''}</div></div></div>`;
+}
+function typeTip(html){
+  const el=$('#tipTxt'); if(!el||ui.tipTyped===html&&!el.classList.contains('typing')) return; ui.tipTyped=html;
+  const bot=el.closest('.advisor').querySelector('.bot'), done=()=>{ el.classList.remove('typing'); bot.classList.remove('talking'); };
+  el.innerHTML=html; clearInterval(typeTip.t);
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+  const nodes=[], w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT); while(w.nextNode()) nodes.push([w.currentNode,w.currentNode.nodeValue]);
+  nodes.forEach(([n])=>n.nodeValue=''); let i=0,j=0;
+  typeTip.t=setInterval(()=>{
+    if(!el.isConnected) return clearInterval(typeTip.t);
+    for(let k=0;k<2&&i<nodes.length;k++){ const [n,full]=nodes[i]; n.nodeValue=full.slice(0,++j); if(j>=full.length){i++;j=0;} }
+    if(i>=nodes.length){ clearInterval(typeTip.t); done(); }
+  },22);
+}
+function celebrate(title,msg){
+  const o=document.createElement('div'); o.className='celebrate';
+  const colors=['#FF3B30','#FF9500','#FFD60A','#34C759','#0A84FF','#AF52DE','#FF2D55']; let conf='';
+  for(let k=0;k<44;k++) conf+=`<i style="left:${(Math.random()*100).toFixed(1)}%;background:${colors[k%7]};--dx:${(Math.random()*140-70)|0}px;--r:${(Math.random()*900-450)|0}deg;animation-duration:${(1.8+Math.random()*1.4).toFixed(2)}s;animation-delay:${(Math.random()*.5).toFixed(2)}s"></i>`;
+  o.innerHTML=conf+`<div class="box">${botSVG('happy')}<b>${esc(title)}</b><p>${esc(msg)}</p></div>`;
+  document.body.append(o); requestAnimationFrame(()=>o.classList.add('show'));
+  const close=()=>{ o.classList.remove('show'); setTimeout(()=>o.remove(),300); }; o.onclick=close; setTimeout(close,2800);
+  if(navigator.vibrate) navigator.vibrate([15,40,15]);
 }
 
 /* ============ Assistente ============ */
@@ -1170,6 +1324,7 @@ function financeContext(){
     saldo_em_conta:db.accounts.map(a=>({banco:a.name,saldo:accBalance(a.id)})),
     receitas_do_mes:incomesForMonth(m).map(i=>({nome:i.name,valor:i.amount,tipo:i.type==='unica'?'única':'mensal',recebida:!!db.receipts[i.id+'|'+m]})),
     contas_do_mes:billsForMonth(m).map(x=>({nome:x.b.name,valor:x.amount,paga:x.paid,dia:x.due,parcela:x.n?`${x.n}/${x.of}`:null})),
+    gastos_variaveis_do_mes:(()=>{ const c={}; expensesForMonth(m).forEach(e=>{ const k=(CAT[e.category]||CAT.outros).name; c[k]=(c[k]||0)+e.amount; }); return {total:sumAmt(expensesForMonth(m)),por_categoria:c,hoje:sumAmt(db.expenses.filter(e=>e.date===today()))}; })(),
     media_gastos_variaveis_ultimos_3_meses:sur.avgVar, sobra_estimada_por_mes:sur.surplus,
     dividas:db.debts.map(d=>{ const ag=agreementInfo(d); return {credor:d.name,etapa:DEBT_ST[effStatus(d)][0],valor_original:d.original,valor_cobrado_hoje:d.current,proposta_atual:d.offer,juros_ao_mes_pct:d.interest,
       atrasada_desde:d.since,prioridade:PRIO[d.priority||'media'][0],falta_pagar:debtRemaining(d),
@@ -1178,10 +1333,10 @@ function financeContext(){
     plano:{valor_mensal_para_dividas:plan.monthly||0,estrategia:{menor:'menor primeiro (bola de neve)',juros:'maior juros primeiro (avalanche)',prioridade:'prioridade'}[plan.strategy||'menor'],
       previsao_quitar_tudo:sim.end,parcelas_de_acordos_cabem:!sim.short}});
 }
-const ASSIST_RULES=`Você é o assistente financeiro dentro do app "Minhas Finanças". A pessoa mora no Brasil e está organizando e negociando dívidas em atraso para quitar todas.
+const ASSIST_RULES=`Você é o assessor financeiro pessoal dentro do app "Minhas Finanças". A pessoa mora no Brasil, controla aqui contas, prestações, gastos do dia e saldo dos bancos, e está organizando e negociando dívidas em atraso para quitar todas. Fale como um assessor de confiança: próximo, positivo e honesto.
 Responda em português do Brasil, de forma acolhedora, direta e prática. Seja breve (até ~180 palavras, salvo se pedirem um roteiro ou mensagem). Use listas curtas quando ajudar e mostre as contas quando sugerir valores.
 Baseie-se SOMENTE nos dados abaixo. Se faltar informação (ex.: juros, proposta, renda), diga o que falta e sugira cadastrar no app. Não invente números, taxas, programas ou leis. Não prometa resultados.
-Você pode: sugerir a ordem de quitação (bola de neve = menores primeiro; avalanche = maiores juros primeiro; e priorizar o que gera negativação, corte de serviço essencial ou cobrança judicial), dizer quanto oferecer de entrada e de parcela para caber na sobra mensal com folga, escrever roteiros e mensagens de negociação, apontar acordos que não cabem no orçamento e cortes possíveis nos gastos.
+Você pode: resumir como está o mês, apontar onde economizar, dizer quanto dá para gastar por dia, avisar o que vence, sugerir a ordem de quitação (bola de neve = menores primeiro; avalanche = maiores juros primeiro; e priorizar o que gera negativação, corte de serviço essencial ou cobrança judicial), dizer quanto oferecer de entrada e de parcela para caber na sobra mensal com folga, escrever roteiros e mensagens de negociação, apontar acordos que não cabem no orçamento e cortes possíveis nos gastos.
 Lembre: um bom acordo cabe no mês com folga; pedir desconto para pagamento à vista costuma valer a pena; registrar protocolo de cada contato. Isso não é aconselhamento jurídico.
 
 DADOS ATUAIS DO APP (JSON):
@@ -1207,23 +1362,31 @@ function localTips(){
   tips.push('Em cada contato, anote o protocolo e o nome do atendente em "Registrar contato". Só pague com o acordo por escrito (e-mail, app ou boleto oficial do credor).');
   return tips;
 }
-function openAssistant(q,debtId){
+function openAssistant(q,debtId,ctx){
+  const debtsCtx=ctx==='debts'||!!debtId||ui.tab==='debts';
   if(!store.sample){
-    const body=`<div class="card pad"><ul class="tips">${localTips().map(t=>`<li>${t}</li>`).join('')}</ul></div>
-      <p class="hint" style="margin:12px 0 0">💬 O assistente que conversa e responde suas perguntas usa o Claude e funciona quando você abre o app pelo link do Claude (artefato "Minhas Finanças"). Aqui no navegador você vê estas dicas automáticas, calculadas com seus dados.</p>`;
-    openSheet({title:'Assistente',body,cancelLabel:'Fechar'}); return;
+    const gen=advisorLines(), dt=db.debts.length||debtsCtx?localTips():[];
+    const body=`<div class="chat-hero">${botSVG('happy')}<div class="st">Separei estas dicas com base nos seus dados</div></div>
+      ${debtsCtx?'':`<div class="card pad"><ul class="tips">${gen.map(t=>`<li>${t}</li>`).join('')}</ul></div>`}
+      ${dt.length?`<div class="section-title">Dívidas</div><div class="card pad"><ul class="tips">${dt.map(t=>`<li>${t}</li>`).join('')}</ul></div>`:''}
+      <p class="hint" style="margin:12px 0 0">💬 Para conversar comigo e fazer perguntas, abra o app pelo link do Claude (artefato "Minhas Finanças"). Aqui no navegador eu mostro estas dicas automáticas.</p>`;
+    openSheet({title:'Seu assessor',body,cancelLabel:'Fechar',onMount:sh=>setTimeout(()=>{ const b=$('.chat-hero .bot',sh); b&&b.classList.remove('happy'); },1500)}); return;
   }
   const turns=ui.chat=ui.chat||[];
-  const sugg=['Por qual dívida eu começo?','Quanto consigo oferecer por mês sem apertar?','Escreva uma mensagem para pedir desconto à vista','Meu plano está realista?'];
-  const body=`<div class="chat" id="chatLog"></div>
+  const sugg=debtsCtx?['Por qual dívida eu começo?','Quanto consigo oferecer por mês sem apertar?','Escreva uma mensagem para pedir desconto à vista','Meu plano está realista?']
+    :['Como estão minhas finanças este mês?','Onde posso economizar?','Quanto posso gastar por dia até o fim do mês?','Por qual dívida eu começo?'];
+  const body=`<div class="chat-hero">${botSVG()}<div class="st" id="botSt">Pronto para ajudar</div></div><div class="chat" id="chatLog"></div>
     <div class="chips" id="chatSugg" style="padding-top:8px">${sugg.map(s=>`<button class="chip" data-action="chat-q" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-    <div class="chat-input"><textarea rows="1" placeholder="Pergunte ao assistente…"></textarea><button aria-label="Enviar">↑</button></div>
-    <p class="hint" style="margin:6px 0 0;padding:0;font-size:12px">O assistente lê os dados do app para responder. Ele ajuda a decidir, mas confira os valores com o credor.</p>`;
-  const sh=openSheet({title:'✨ Assistente',body,cancelLabel:'Fechar'}).el;
+    <div class="chat-input"><textarea rows="1" placeholder="Pergunte ao seu assessor…"></textarea><button aria-label="Enviar">↑</button></div>
+    <p class="hint" style="margin:6px 0 0;padding:0;font-size:12px">Seu assessor lê os dados do app para responder. Ele ajuda a decidir, mas confira os valores antes de fechar acordos.</p>`;
+  const sh=openSheet({title:'Seu assessor',body,cancelLabel:'Fechar'}).el;
+  const bot=$('.chat-hero .bot',sh), st=$('#botSt',sh); let hapT;
+  const mood=(cls,label)=>{ clearTimeout(hapT); bot.classList.remove('thinking','talking','happy'); if(cls) bot.classList.add(cls); st.textContent=label; };
   const log=$('#chatLog',sh), ta=$('textarea',sh), btn=$('.chat-input button',sh), bodyEl=sh.querySelector('.body');
   let ctl=null;
   const add=(role,text)=>{ const b=document.createElement('div'); b.className='bubble '+(role==='user'?'me':'ai'); if(role==='user') b.textContent=text; else b.innerHTML=mdLite(text); log.append(b); bodyEl.scrollTop=bodyEl.scrollHeight; return b; };
-  if(!turns.length) add('assistant','Oi! Eu vejo suas dívidas, contas, gastos e saldo aqui no app. Posso ajudar a decidir por onde começar, quanto oferecer e como negociar. O que você quer resolver?');
+  if(!turns.length) add('assistant',debtsCtx?'Oi! Eu vejo suas dívidas, contas, gastos e saldo aqui no app. Posso ajudar a decidir por onde começar, quanto oferecer e como negociar. O que você quer resolver?'
+    :'Oi! Sou seu assessor. Eu acompanho suas contas, gastos, saldo e dívidas aqui no app. Pergunte o que quiser: como está o mês, onde economizar, o que pagar primeiro…');
   turns.forEach(t=>add(t.role,t.content));
   ta.addEventListener('input',()=>{ ta.style.height='auto'; ta.style.height=Math.min(120,ta.scrollHeight)+'px'; });
   ta.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); sh.sendChat(); } });
@@ -1231,13 +1394,14 @@ function openAssistant(q,debtId){
   sh.sendChat=async()=>{
     const text=ta.value.trim(); if(!text||ctl) return; ta.value=''; ta.style.height='auto'; $('#chatSugg',sh).style.display='none';
     turns.push({role:'user',content:text}); add('user',text);
-    const out=add('assistant',''); out.classList.add('wait'); out.textContent='Pensando…';
+    const out=add('assistant',''); out.classList.add('wait'); out.textContent='Pensando…'; mood('thinking','Pensando…');
     ctl=new AbortController(); btn.textContent='■'; btn.classList.add('stop');
     const focus=debtId&&debtById(debtId)?`\n\n(A pergunta é sobre a dívida com "${debtById(debtId).name}".)`:'';
     try{
       const {text:ans}=await store.sample([{role:'user',content:ASSIST_RULES+financeContext()+focus},...turns.slice(-12)],
-        {cache:false,signal:ctl.signal,onText:({text})=>{ out.classList.remove('wait'); out.innerHTML=mdLite(text); bodyEl.scrollTop=bodyEl.scrollHeight; }});
+        {cache:false,signal:ctl.signal,onText:({text})=>{ if(!bot.classList.contains('talking')) mood('talking','Respondendo…'); out.classList.remove('wait'); out.innerHTML=mdLite(text); bodyEl.scrollTop=bodyEl.scrollHeight; }});
       out.classList.remove('wait'); out.innerHTML=mdLite(ans); turns.push({role:'assistant',content:ans});
+      mood('happy','Pronto para ajudar'); hapT=setTimeout(()=>bot.classList.remove('happy'),1500);
     }catch(e){
       out.classList.remove('wait');
       if(e&&e.text){ out.innerHTML=mdLite(e.text); turns.push({role:'assistant',content:e.text}); }
@@ -1246,7 +1410,7 @@ function openAssistant(q,debtId){
       if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(code)){ store.sample=null; toast('Assistente indisponível. Mostrando dicas automáticas.'); closeSheet(sheets[sheets.length-1]); setTimeout(()=>openAssistant(),400); }
       else if(code==='rate_limited') toast('Muitas perguntas seguidas. Tente de novo daqui a pouco.');
       else if(code!=='cancelled') toast('Não consegui responder agora. Tente de novo.');
-    }finally{ ctl=null; btn.textContent='↑'; btn.classList.remove('stop'); }
+    }finally{ ctl=null; btn.textContent='↑'; btn.classList.remove('stop'); if(!bot.classList.contains('happy')) mood('','Pronto para ajudar'); }
   };
   if(q){ ta.value=q; sh.sendChat(); }
 }
@@ -1262,7 +1426,8 @@ function toggleRecv(id){
 function togglePaid(id){
   const k=id+'|'+ui.month;
   if(db.payments[k]) delete db.payments[k];
-  else { const b=db.bills.find(x=>x.id===id); const acc=validAcc(b.account); db.payments[k]={at:today(),amount:b.amount,account:acc}; if(navigator.vibrate) navigator.vibrate(10); save(); render(); toastBal(acc,'Conta paga'); }
+  else { const b=db.bills.find(x=>x.id===id); const acc=validAcc(b.account); db.payments[k]={at:today(),amount:b.amount,account:acc}; if(navigator.vibrate) navigator.vibrate(10); save(); render(); toastBal(acc,'Conta paga');
+    const mb=billsForMonth(ui.month); if(mb.length>1&&mb.every(y=>y.paid)) celebrate('Contas em dia!',`Todas as contas de ${monthLabel(ui.month).toLowerCase()} estão pagas.`); }
   save(); render();
   sheets.filter(s=>s.el.dataset.tagDetail).forEach(s=>{ const id2=s.el.dataset.tagDetail; const list=s.el.querySelector('.body'); const sc=list.scrollTop; s.el.remove(); s.bd.remove(); sheets.splice(sheets.indexOf(s),1); const n=tagDetailInstant(id2); n.el.querySelector('.body').scrollTop=sc; });
 }
@@ -1302,7 +1467,8 @@ const actions={
   'debt-agree':el=>agreementForm(debtById(el.dataset.id)),
   'debt-payoff':el=>payoffForm(debtById(el.dataset.id)),
   'debt-del':el=>confirmDanger('A dívida sai do painel. Contas de acordo já criadas continuam em Contas.','Excluir dívida',()=>{ db.debts=db.debts.filter(d=>d.id!==el.dataset.id); save(); while(sheets.length) closeSheet(sheets[sheets.length-1]); render(); toast('Dívida excluída'); }),
-  'assistant':el=>openAssistant(el.dataset.q||'', el.dataset.id||''),
+  'assistant':el=>openAssistant(el.dataset.q||'', el.dataset.id||'', el.dataset.ctx||''),
+  'advisor-next':()=>{ ui.tipIdx=(ui.tipIdx||0)+1; render(); },
   'chat-q':el=>{ const sh=el.closest('.sheet'); const ta=$('textarea',sh); ta.value=el.dataset.q; sh.sendChat(); },
   'add-inline-tag':el=>{ const box=el.closest('.field'); const inp=$('[data-newtag]',box); const t=createTag(inp.value); if(!t) return;
     const sel=[...getTags(box),t.id]; $('.tagpicks',box).innerHTML=tagPicks(sel); inp.value=''; },
