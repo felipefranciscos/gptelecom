@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <style>
-:root{
+:root{color-scheme:light dark;
   --bg:#F2F2F7; --card:#FFFFFF; --card2:#F2F2F7; --fill:rgba(118,118,128,.12);
   --label:#000; --label2:rgba(60,60,67,.6); --label3:rgba(60,60,67,.3);
   --sep:rgba(60,60,67,.18);
@@ -26,7 +26,7 @@
   --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
 }
 @media (prefers-color-scheme: dark){
-  :root{
+  :root:not([data-theme=light]){
     --bg:#000; --card:#1C1C1E; --card2:#2C2C2E; --fill:rgba(118,118,128,.24);
     --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
     --sep:rgba(84,84,88,.6);
@@ -35,6 +35,14 @@
     --hero1:#0A6CD6; --hero2:#4B49C8;
   }
 }
+:root[data-theme=dark]{
+    --bg:#000; --card:#1C1C1E; --card2:#2C2C2E; --fill:rgba(118,118,128,.24);
+    --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
+    --sep:rgba(84,84,88,.6);
+    --blue:#0A84FF; --green:#30D158; --red:#FF453A; --orange:#FF9F0A; --purple:#BF5AF2; --teal:#40C8E0;
+    --tabbar:rgba(22,22,24,.86);
+    --hero1:#0A6CD6; --hero2:#4B49C8;
+  }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
 html,body{height:100%;background:var(--bg);color:var(--label)}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Arial,sans-serif;
@@ -111,7 +119,8 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
 .seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin-bottom:12px}
 .seg button{flex:1;padding:6px 4px;border-radius:7px;font-size:13px;font-weight:500}
 .seg button.on{background:var(--card);box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 1px rgba(0,0,0,.1);font-weight:600}
-@media (prefers-color-scheme: dark){.seg button.on{background:#636366}}
+@media (prefers-color-scheme: dark){:root:not([data-theme=light]) .seg button.on{background:#636366}}
+:root[data-theme=dark] .seg button.on{background:#636366}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 12px;margin:0 -16px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;padding:6px 12px;border-radius:99px;background:var(--card);font-size:14px;font-weight:500;display:inline-flex;gap:6px;align-items:center}
@@ -278,7 +287,68 @@ const ui = { tab:'home', month: thisMonth(), billFilter:'pending', billTag:'', e
 
 function blank(){ return { version:1, tags:[], bills:[], payments:{}, expenses:[], incomes:[] }; }
 function load(){ try{ const d=JSON.parse(localStorage.getItem(STORE_KEY)); if(d&&d.version) return Object.assign(blank(),d); }catch(e){} return blank(); }
-function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+/* store.mode: 'local' (só no aparelho) ou 'cloud' (conta Claude, quando aberto como artefato) */
+const store={ mode:'local', loading:!!(window.claude&&window.claude.use), db:null, uid:null, last:{}, chains:{}, pending:0, desktop:null, downloads:null };
+function splitDocs(d){
+  const out={ core:{version:d.version,tags:d.tags,bills:d.bills,payments:d.payments,incomes:d.incomes} };
+  d.expenses.forEach(e=>{ const k='exp-'+e.date.slice(0,7); (out[k]=out[k]||{items:[]}).items.push(e); });
+  Object.keys(store.last).forEach(k=>{ if(k.startsWith('exp-')&&!out[k]) out[k]={items:[]}; });
+  return out;
+}
+function save(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(db)); }catch(e){}
+  if(store.mode!=='cloud') return;
+  for(const [k,v] of Object.entries(splitDocs(db))){
+    const j=JSON.stringify(v); if(store.last[k]===j) continue; store.last[k]=j; queueWrite(k,v);
+  }
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function queueWrite(k,v){
+  store.pending++; setSync();
+  const ref=store.db.collection('data/users/'+store.uid).doc(k);
+  store.chains[k]=(store.chains[k]||Promise.resolve())
+    .then(()=>ref.set(v))
+    .catch(async e=>{ if(e&&e.code==='unavailable'){ await sleep(700+Math.random()*900); return ref.set(v); } throw e; })
+    .catch(e=>{ store.last[k]=null; toast(e&&e.code==='quota_exceeded'?'Espaço na nuvem cheio':'Não consegui salvar na nuvem'); })
+    .finally(()=>{ store.pending--; setSync(); });
+}
+function setSync(){ const el=document.getElementById('sync'); if(el) el.textContent=syncText(); }
+function syncText(){
+  if(store.mode!=='cloud') return store.loading?'Conectando…':'Dados salvos apenas neste aparelho';
+  return store.pending?'Salvando…':'☁️ Sincronizado com sua conta Claude';
+}
+async function initCloud(){
+  const c=window.claude; if(!c||!c.use){ store.loading=false; return; }
+  try{
+    const [cdb,user,dl,desk]=await Promise.all(['db','user','downloads','desktop'].map(n=>c.use(n).catch(()=>null)));
+    store.downloads=dl; store.desktop=desk;
+    const id=cdb&&user?await user.id():null;
+    if(!id){ store.loading=false; render(); return; }
+    store.db=cdb; store.uid=id; store.mode='cloud';
+    const timer=setTimeout(()=>{ if(store.loading){ store.loading=false; render(); toast('Ainda não consegui carregar seus dados'); } },10000);
+    cdb.collection('data/users/'+id).onSnapshot(snap=>{
+      if(snap.metadata.hasPendingWrites||store.pending) return;
+      if(!snap.metadata.fromCache) clearTimeout(timer);
+      const first=store.loading;
+      if(snap.empty){
+        if(snap.metadata.fromCache) return;
+        store.loading=false;
+        // nuvem vazia: envia o que já houver no aparelho
+        if(first&&(db.bills.length||db.expenses.length||db.incomes.length||db.tags.length)){ store.last={}; save(); }
+        render(); return;
+      }
+      const docs={}; snap.docs.forEach(d=>{ docs[d.id]=d.data(); });
+      const core=docs.core||{};
+      const next=Object.assign(blank(),{version:core.version||1,tags:core.tags||[],bills:core.bills||[],payments:core.payments||{},incomes:core.incomes||[],expenses:[]});
+      store.last={};
+      Object.entries(docs).forEach(([k,v])=>{ store.last[k]=JSON.stringify(v); if(k.startsWith('exp-')&&Array.isArray(v.items)) next.expenses.push(...v.items); });
+      db=JSON.parse(JSON.stringify(next));
+      try{ localStorage.setItem(STORE_KEY, JSON.stringify(db)); }catch(e){}
+      if(!snap.metadata.fromCache) store.loading=false;
+      render(); setSync();
+    }, err=>{ clearTimeout(timer); store.mode='local'; store.loading=false; render(); toast('Salvando só neste aparelho'); });
+  }catch(e){ store.loading=false; render(); }
+}
 
 const tagById = id=>db.tags.find(t=>t.id===id);
 function tagHTML(ids){ return (ids||[]).map(tagById).filter(Boolean).map(t=>`<span class="tag" style="background:${hexA(t.color,.15)};color:${t.color}">${esc(t.name)}</span>`).join(''); }
@@ -385,7 +455,8 @@ function renderHome(){
     <button class="tile" data-action="quick-exp"><div class="ic" style="background:${hexA('#FF9500',.15)}">💸</div><span>Gasto hoje</span><b class="num">${money(todayExp)}</b></button>
     <button class="tile" data-action="go" data-tab="bills"><div class="ic" style="background:${hexA(t.lateCount?'#FF3B30':'#34C759',.15)}">${t.lateCount?'⚠️':'📅'}</div><span>${t.lateCount?t.lateCount+' atrasada'+(t.lateCount>1?'s':''):'Contas pendentes'}</span><b class="num">${t.pendingCount}</b></button>
   </div>
-  ${isEmpty?`<div class="card" style="margin-top:22px"><div class="empty"><div class="big">💰</div>
+  ${store.loading?`<div class="card" style="margin-top:22px"><div class="empty">Carregando seus dados…</div></div>`:''}
+  ${isEmpty&&!store.loading?`<div class="card" style="margin-top:22px"><div class="empty"><div class="big">💰</div>
     Comece cadastrando suas <b>contas e prestações</b>, suas <b>receitas</b> e registre os <b>gastos do dia</b>.
     <button class="btn primary" data-action="add-menu">Adicionar</button>
     <button class="btn" data-action="load-demo">Ver com dados de exemplo</button></div></div>`:''}
@@ -474,6 +545,10 @@ function renderTags(){
   :`<div class="card" style="margin-top:12px"><div class="empty"><div class="big">🏷️</div>Nenhuma tag ainda.<button class="btn primary" data-action="new-tag">Criar tag</button></div></div>`}`;
 }
 
+async function deskButton(){
+  const box=document.getElementById('deskInstall'); const d=store.desktop; if(!box||!d||!d.install) return;
+  try{ const st=await d.install.state(); if(st==='available'){ box.innerHTML='<button class="btn" style="margin-top:10px" id="deskBtn">💻 Instalar no computador</button>'; box.firstChild.onclick=()=>d.install.request().catch(()=>{}); } else if(st==='installed'&&d.install.open){ box.innerHTML='<button class="btn" style="margin-top:10px">💻 Abrir app no computador</button>'; box.firstChild.onclick=()=>d.install.open().catch(()=>{}); } }catch(e){}
+}
 function renderMore(){
   const incs=incomesForMonth(ui.month);
   const counts=`${db.bills.length} contas · ${db.expenses.length} despesas · ${db.incomes.length} receitas · ${db.tags.length} tags`;
@@ -494,14 +569,18 @@ function renderMore(){
     <div class="row" data-action="export"><div class="avatar">📤</div><div class="main"><div class="t">Exportar backup</div><div class="s">Salvar arquivo .json</div></div>${ICON.chev}</div>
     <div class="row" data-action="import"><div class="avatar">📥</div><div class="main"><div class="t">Importar backup</div><div class="s">Restaurar de um arquivo</div></div>${ICON.chev}</div>
   </div>
-  <p class="hint" style="margin:8px 0 0">Seus dados ficam salvos apenas neste aparelho. ${counts}.</p>
+  <p class="hint" style="margin:8px 0 0"><span id="sync">${syncText()}</span> · ${counts}.</p>
 
-  <div class="section-title">Instalar no iPhone</div>
-  <div class="card pad" style="font-size:15px;line-height:1.5">No Safari, toque em <b>Compartilhar</b> <span style="color:var(--blue)">⬆︎</span> e depois em <b>Adicionar à Tela de Início</b>. O app abre em tela cheia e funciona sem internet.</div>
+  <div class="section-title">Instalar como app</div>
+  <div class="card pad" style="font-size:15px;line-height:1.5">${store.mode==='cloud'
+    ?'<b>iPhone:</b> abra este link no Safari, toque em <b>Compartilhar</b> <span style="color:var(--blue)">⬆︎</span> → <b>Adicionar à Tela de Início</b>. Ou use pelo app do Claude. Seus dados ficam na sua conta e aparecem em todos os aparelhos.'
+    :'No Safari, toque em <b>Compartilhar</b> <span style="color:var(--blue)">⬆︎</span> e depois em <b>Adicionar à Tela de Início</b>. O app abre em tela cheia e funciona sem internet.'}</div>
+  <div id="deskInstall"></div>
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar todos os dados</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v1.0</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v1.1</p>`;
+  deskButton();
 }
 
 /* ============ Sheets ============ */
@@ -768,6 +847,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.matches('[
 
 async function exportData(){
   const json=JSON.stringify(db,null,2); const name=`financas-backup-${today()}.json`;
+  if(store.downloads){ try{ await store.downloads.save({filename:name,data:json}); toast('Backup salvo'); }catch(e){ toast('Backup não salvo'); } return; }
   const file=new File([json],name,{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:'Backup Minhas Finanças'}); return; }catch(e){ if(e.name==='AbortError') return; } }
   const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
@@ -806,7 +886,8 @@ function loadDemo(){
 }
 
 render();
-if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+initCloud();
+if(!(window.claude&&window.claude.use) && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
