@@ -194,6 +194,28 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
 .stat-grid span{font-size:13px;color:var(--label2);display:block}
 .stat-grid b{font-size:18px}
 
+/* Dívidas & assistente */
+.hero.debt{background:linear-gradient(135deg,#FF6B3D,#E0245E);box-shadow:0 10px 30px rgba(224,36,94,.22)}
+.hero .bar{background:rgba(255,255,255,.25);height:8px;margin-top:14px}.hero .bar i{background:#fff}
+.ai-btn{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:14px 16px;border-radius:var(--radius);text-align:left;color:#fff;background:linear-gradient(135deg,#5E5CE6,#AF52DE)}
+.ai-btn b{font-size:16px;display:block}.ai-btn span{font-size:13px;opacity:.9}.ai-btn .ic{font-size:24px}
+.plan-input{display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:12px;padding:4px 12px;margin:8px 0 12px}
+.plan-input span{color:var(--label2);font-size:17px}.plan-input input{flex:1;border:0;outline:0;background:none;font:inherit;font-size:24px;font-weight:700;color:var(--label);padding:8px 0;min-width:0}
+.pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 4px}
+.pipeline button{padding:8px 2px;border-radius:10px;font-size:11.5px;font-weight:600;background:var(--card);color:var(--label2);line-height:1.2}
+.pipeline button.on{color:#fff}
+.chat{display:flex;flex-direction:column;gap:10px;padding-bottom:6px}
+.bubble{max-width:88%;padding:10px 14px;border-radius:18px;font-size:16px;line-height:1.4;-webkit-user-select:text;user-select:text;white-space:pre-wrap;word-wrap:break-word}
+.bubble.me{align-self:flex-end;background:var(--blue);color:#fff;border-bottom-right-radius:6px}
+.bubble.ai{align-self:flex-start;background:var(--card);border-bottom-left-radius:6px;white-space:normal}
+.bubble.ai p{margin:0 0 8px}.bubble.ai p:last-child{margin:0}.bubble.ai ul{margin:0 0 8px 18px}
+.bubble.wait{color:var(--label2);font-style:italic}
+.chat-input{position:sticky;bottom:0;display:flex;gap:8px;align-items:flex-end;padding:10px 0 4px;background:var(--bg)}
+.chat-input textarea{flex:1;border:0;outline:0;resize:none;background:var(--card);border-radius:20px;padding:10px 14px;font:inherit;font-size:16px;color:var(--label);max-height:120px}
+.chat-input button{width:40px;height:40px;border-radius:50%;background:var(--blue);color:#fff;font-size:18px;flex:none}
+.chat-input button.stop{background:var(--red)}
+.tips li{margin:0 0 10px 18px;font-size:15px;line-height:1.45}
+
 /* Action sheet & toast */
 .actions{position:fixed;left:8px;right:8px;bottom:calc(var(--sab) + 8px);z-index:41;max-width:584px;margin:0 auto;transform:translateY(120%);transition:transform .3s cubic-bezier(.2,.9,.3,1)}
 .actions.show{transform:none}
@@ -222,9 +244,9 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
   <button data-tab="expenses">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
     Despesas</button>
-  <button data-tab="tags">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 12.6V4a1 1 0 0 1 1-1h8.6a1 1 0 0 1 .7.3l7.4 7.4a1.5 1.5 0 0 1 0 2.1l-7.9 7.9a1.5 1.5 0 0 1-2.1 0l-7.4-7.4a1 1 0 0 1-.3-.7Z"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg>
-    Tags</button>
+  <button data-tab="debts">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/><path d="m14 4 3 3 4-4"/></svg>
+    Dívidas</button>
   <button data-tab="more">
     <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
     Mais</button>
@@ -286,12 +308,12 @@ function hexA(hex,a){const n=parseInt(hex.slice(1),16); return `rgba(${n>>16},${
 let db = load();
 const ui = { tab:'home', month: thisMonth(), billFilter:'pending', billTag:'', expTag:'' };
 
-function blank(){ return { version:1, tags:[], bills:[], payments:{}, expenses:[], incomes:[], accounts:[], receipts:{} }; }
+function blank(){ return { version:1, tags:[], bills:[], payments:{}, expenses:[], incomes:[], accounts:[], receipts:{}, debts:[], debtPlan:{monthly:0,strategy:'menor'} }; }
 function load(){ try{ const d=JSON.parse(localStorage.getItem(STORE_KEY)); if(d&&d.version) return Object.assign(blank(),d); }catch(e){} return blank(); }
 /* store.mode: 'local' (só no aparelho) ou 'cloud' (conta Claude, quando aberto como artefato) */
 const store={ mode:'local', loading:!!(window.claude&&window.claude.use), db:null, uid:null, last:{}, chains:{}, pending:0, desktop:null, downloads:null };
 function splitDocs(d){
-  const out={ core:{version:d.version,tags:d.tags,bills:d.bills,payments:d.payments,incomes:d.incomes,accounts:d.accounts,receipts:d.receipts} };
+  const out={ core:{version:d.version,tags:d.tags,bills:d.bills,payments:d.payments,incomes:d.incomes,accounts:d.accounts,receipts:d.receipts,debts:d.debts,debtPlan:d.debtPlan} };
   d.expenses.forEach(e=>{ const k='exp-'+e.date.slice(0,7); (out[k]=out[k]||{items:[]}).items.push(e); });
   Object.keys(store.last).forEach(k=>{ if(k.startsWith('exp-')&&!out[k]) out[k]={items:[]}; });
   return out;
@@ -321,8 +343,8 @@ function syncText(){
 async function initCloud(){
   const c=window.claude; if(!c||!c.use){ store.loading=false; return; }
   try{
-    const [cdb,user,dl,desk]=await Promise.all(['db','user','downloads','desktop'].map(n=>c.use(n).catch(()=>null)));
-    store.downloads=dl; store.desktop=desk;
+    const [cdb,user,dl,desk,smp]=await Promise.all(['db','user','downloads','desktop','sample'].map(n=>c.use(n).catch(()=>null)));
+    store.downloads=dl; store.desktop=desk; store.sample=smp; if(smp&&(ui.tab==='debts')) render();
     const id=cdb&&user?await user.id():null;
     if(!id){ store.loading=false; render(); return; }
     store.db=cdb; store.uid=id; store.mode='cloud';
@@ -340,7 +362,7 @@ async function initCloud(){
       }
       const docs={}; snap.docs.forEach(d=>{ docs[d.id]=d.data(); });
       const core=docs.core||{};
-      const next=Object.assign(blank(),{version:core.version||1,tags:core.tags||[],bills:core.bills||[],payments:core.payments||{},incomes:core.incomes||[],accounts:core.accounts||[],receipts:core.receipts||{},expenses:[]});
+      const next=Object.assign(blank(),{version:core.version||1,tags:core.tags||[],bills:core.bills||[],payments:core.payments||{},incomes:core.incomes||[],accounts:core.accounts||[],receipts:core.receipts||{},debts:core.debts||[],debtPlan:core.debtPlan||{monthly:0,strategy:'menor'},expenses:[]});
       store.last={};
       Object.entries(docs).forEach(([k,v])=>{ store.last[k]=JSON.stringify(v); if(k.startsWith('exp-')&&Array.isArray(v.items)) next.expenses.push(...v.items); });
       db=JSON.parse(JSON.stringify(next));
@@ -430,8 +452,10 @@ function header(title, {plus, month=true, left=''}={}){
     <button data-action="month" data-d="1" aria-label="Próximo mês">${ICON.right}</button></div>`:''}`;
 }
 function render(){
+  cleanTags();
   $$('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===ui.tab));
-  ({home:renderHome,bills:renderBills,expenses:renderExpenses,tags:renderTags,more:renderMore})[ui.tab]();
+  ({home:renderHome,bills:renderBills,expenses:renderExpenses,tags:renderTags,debts:renderDebts,more:renderMore})[ui.tab]();
+  $$('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===(ui.tab==='tags'?'more':ui.tab)));
 }
 
 function billRow(x, showMonth){
@@ -503,6 +527,8 @@ function renderHome(){
     <div class="main"><div class="t" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${r.tag?r.tag.color:'#8E8E93'}"></span>${r.tag?esc(r.tag.name):'Sem tag'}</div>
     <div class="bar"><i style="width:${r.total/maxTag*100}%;background:${r.tag?r.tag.color:'#8E8E93'}"></i></div></div>
     <div class="v num">${money(r.total)}<small>${r.count} item${r.count>1?'s':''}</small></div></div>`).join('')}</div>`:''}
+  ${db.debts.length?(()=>{ const act=db.debts.filter(d=>effStatus(d)!=='quitada'); const tot=act.reduce((s,d)=>s+debtRemaining(d),0); return `<div class="section-title">Dívidas em negociação <a data-action="go" data-tab="debts">Ver painel</a></div>
+  <div class="card pad" data-action="go" data-tab="debts" style="display:flex;justify-content:space-between;align-items:center"><div><b class="num" style="font-size:20px">${money(tot)}</b><div class="muted" style="font-size:13px">${act.length} em aberto · ${db.debts.length-act.length} quitada${db.debts.length-act.length!==1?'s':''}</div></div>${ICON.chev}</div>`; })():''}
   ${t.exps.length?catBreakdown(t.exps):''}
   ${t.incs.length?`<div class="section-title">Receitas <a data-action="go" data-tab="more">Gerenciar</a></div>
   <div class="card list">${t.incs.map(i=>incRow(i)).join('')}</div>`:''}
@@ -577,7 +603,7 @@ function renderExpenses(){
 
 function renderTags(){
   const tt=tagTotals(ui.month);
-  view.innerHTML = header('Tags',{plus:'new-tag'}) + `
+  view.innerHTML = header('Tags',{plus:'new-tag',left:'<a data-action="go" data-tab="more" style="color:var(--blue);font-size:17px">‹ Mais</a>'}) + `
   <p class="hint" style="margin:0 0 4px;padding:0 4px">Use tags para saber <b>para quem</b> você paga cada conta (ex.: banco, loja, pessoa).</p>
   ${db.tags.length?`<div class="section-title">Neste mês</div><div class="card list">${db.tags.slice().sort((a,b)=>((tt[b.id]?.bills||0)+(tt[b.id]?.exps||0))-((tt[a.id]?.bills||0)+(tt[a.id]?.exps||0))||a.name.localeCompare(b.name)).map(tg=>{
     const v=tt[tg.id]; const nb=db.bills.filter(b=>(b.tags||[]).includes(tg.id)).length;
@@ -612,6 +638,12 @@ function renderMore(){
     return `<div class="row" data-action="edit-bill" data-id="${b.id}"><div class="avatar">${c.emoji}</div><div class="main"><div class="t">${esc(b.name)}</div><div class="s">${info} ${tagHTML(b.tags)}</div></div><div class="v num">${money(b.amount)}</div>${ICON.chev}</div>`;}).join('')}</div>`
   :`<div class="card"><div class="empty">Nenhuma conta cadastrada.</div></div>`}
 
+  <div class="section-title">Organização</div>
+  <div class="card list plain">
+    <div class="row" data-action="go" data-tab="tags"><div class="avatar">🏷️</div><div class="main"><div class="t">Tags</div><div class="s">Para quem você paga · ${db.tags.length} tag${db.tags.length!==1?'s':''}</div></div>${ICON.chev}</div>
+    <div class="row" data-action="go" data-tab="debts"><div class="avatar">📉</div><div class="main"><div class="t">Dívidas e negociações</div><div class="s">${db.debts.length} dívida${db.debts.length!==1?'s':''} mapeada${db.debts.length!==1?'s':''}</div></div>${ICON.chev}</div>
+  </div>
+
   <div class="section-title">Backup dos dados</div>
   <div class="card list plain">
     <div class="row" data-action="export"><div class="avatar">📤</div><div class="main"><div class="t">Exportar backup</div><div class="s">Salvar arquivo .json</div></div>${ICON.chev}</div>
@@ -628,7 +660,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar todos os dados</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v1.3</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v1.4</p>`;
   deskButton();
 }
 
@@ -684,7 +716,9 @@ function tagField(selected, label='Tags · para quem você paga'){
     <div class="newtag"><input placeholder="Nova tag (ex.: Nubank, Maria…)" data-newtag maxlength="30"><button type="button" data-action="add-inline-tag">Adicionar</button></div></div>`;
 }
 const tagPicks = sel=>db.tags.map(t=>`<button type="button" class="tagpick ${sel.includes(t.id)?'on':''}" data-action="pick-tag" data-v="${t.id}" style="background:${hexA(t.color,.16)};color:${t.color};border-color:${t.color}">${esc(t.name)}</button>`).join('') || '<span class="muted" style="font-size:14px">Nenhuma tag ainda — crie abaixo.</span>';
-const getTags = el=>$$('.tagpick.on',el).map(b=>b.dataset.v);
+const getTags = el=>$$('.tagpicks:not([data-accpick]) .tagpick.on',el).map(b=>b.dataset.v);
+// remove ids que não são tags (versões anteriores salvavam o banco escolhido junto com as tags)
+function cleanTags(){ const ok=new Set(db.tags.map(t=>t.id)); [...db.bills,...db.expenses].forEach(x=>{ if(x.tags&&x.tags.some(t=>!ok.has(t))) x.tags=x.tags.filter(t=>ok.has(t)); }); }
 function createTag(name){
   name=name.trim(); if(!name) return null;
   let t=db.tags.find(x=>x.name.toLowerCase()===name.toLowerCase());
@@ -891,6 +925,332 @@ function tagDetail(id){
 }
 function refreshTagDetails(){ sheets.filter(s=>s.el.dataset.tagDetail).forEach(s=>{ const id=s.el.dataset.tagDetail; closeSheet(s); if(tagById(id)) setTimeout(()=>tagDetail(id),10); }); }
 
+
+/* ============ Dívidas ============ */
+const DEBT_ST={mapear:['A negociar','#FF9500'],negociando:['Negociando','#007AFF'],acordo:['Acordo fechado','#AF52DE'],quitada:['Quitada','#34C759']};
+const PRIO={alta:['Alta','#FF3B30'],media:['Média','#FF9500'],baixa:['Baixa','#8E8E93']};
+const debtById=id=>db.debts.find(d=>d.id===id);
+const r2=v=>Math.round((v||0)*100)/100;
+function agreementInfo(d){
+  const a=d&&d.agreement; if(!a) return null;
+  const bill=db.bills.find(b=>b.id===a.billId), eb=a.entryBillId?db.bills.find(b=>b.id===a.entryBillId):null;
+  const paidN=bill?Object.keys(db.payments).filter(k=>k.startsWith(bill.id+'|')).length:0;
+  const entryPaid=!a.entry||(eb?Object.keys(db.payments).some(k=>k.startsWith(eb.id+'|')):false);
+  const n=a.installments||0, total=r2((a.entry||0)+n*(a.value||0));
+  const remaining=r2(Math.max(0,n-paidN)*(a.value||0)+(entryPaid?0:(a.entry||0)));
+  return {bill,eb,paidN,n,total,remaining,entryPaid,end:bill?addMonths(bill.start,n-1):null};
+}
+const debtBase=d=>d.current||d.original||0;
+function debtTarget(d){ const ag=agreementInfo(d); if(ag) return ag.total; if(d.status==='quitada'&&d.paidAmount) return d.paidAmount; return d.offer||debtBase(d); }
+function effStatus(d){ const ag=d.status==='acordo'&&agreementInfo(d); return ag&&ag.bill&&ag.remaining<=0?'quitada':d.status; }
+function debtRemaining(d){ if(effStatus(d)==='quitada') return 0; const ag=d.status==='acordo'&&agreementInfo(d); return ag&&ag.bill?ag.remaining:debtTarget(d); }
+function debtSaving(d){ const t=debtTarget(d), b=debtBase(d); return t&&b>t?r2(b-t):0; }
+const monthsLate=d=>d.since?Math.max(0,mIndex(thisMonth())-mIndex(d.since)):null;
+
+function monthlySurplus(){
+  const m=thisMonth(), last3=[1,2,3].map(k=>addMonths(m,-k));
+  let inc=incomesForMonth(m).filter(i=>i.type!=='unica').reduce((s,i)=>s+i.amount,0);
+  if(!inc) inc=last3.reduce((s,mm)=>s+incomesForMonth(mm).reduce((a,i)=>a+i.amount,0),0)/3;
+  const agIds=new Set(db.debts.flatMap(d=>d.agreement?[d.agreement.billId,d.agreement.entryBillId]:[]));
+  const bills=billsForMonth(m).filter(x=>!agIds.has(x.b.id)).reduce((s,x)=>s+x.amount,0);
+  const avgVar=last3.reduce((s,mm)=>s+expensesForMonth(mm).reduce((a,e)=>a+e.amount,0),0)/3;
+  return {inc:r2(inc),bills:r2(bills),avgVar:r2(avgVar),surplus:r2(inc-bills-avgVar)};
+}
+
+// Simula a quitação mês a mês: acordos têm parcelas fixas; o que sobra do valor mensal paga as dívidas abertas na ordem da estratégia (o valor liberado passa para a próxima).
+function debtSim(monthly,strategy){
+  const now=thisMonth(), active=db.debts.filter(d=>effStatus(d)!=='quitada'), res={}, sched=[];
+  active.forEach(d=>{ const ag=d.status==='acordo'&&agreementInfo(d); if(!(ag&&ag.bill)) return;
+    const due={}, b=ag.bill;
+    for(let k=0;k<ag.n;k++){ const m=addMonths(b.start,k); if(!db.payments[b.id+'|'+m]){ const mm=m<now?now:m; due[mm]=(due[mm]||0)+b.amount; } }
+    if(!ag.entryPaid&&d.agreement.entry) due[now]=(due[now]||0)+d.agreement.entry;
+    sched.push({d,due}); });
+  const pr={alta:0,media:1,baixa:2};
+  const open=active.filter(d=>!sched.some(s=>s.d===d)).map(d=>({d,bal:debtTarget(d),rate:(+d.interest||0)/100}));
+  const cmp={menor:(a,b)=>a.bal-b.bal, juros:(a,b)=>b.rate-a.rate||a.bal-b.bal, prioridade:(a,b)=>pr[a.d.priority||'media']-pr[b.d.priority||'media']||a.bal-b.bal}[strategy]||((a,b)=>a.bal-b.bal);
+  open.sort(cmp);
+  let short=false, paid=0, m=now;
+  for(let i=0;i<240;i++){
+    m=addMonths(now,i); let budget=monthly||0;
+    sched.forEach(s=>{ const v=s.due[m]||0; budget-=v; paid+=v; });
+    if(budget<-0.005){ short=true; budget=0; }
+    open.forEach(o=>{ if(o.bal>0.005) o.bal*=1+o.rate; });
+    for(const o of open){ if(o.bal<=0.005||budget<=0) continue; const p=Math.min(o.bal,budget); o.bal-=p; budget-=p; paid+=p; if(o.bal<=0.005) res[o.d.id]=m; }
+    const agDone=sched.every(s=>Object.keys(s.due).every(k=>k<=m));
+    if(open.every(o=>o.bal<=0.005)&&agDone) break;
+    if(!monthly&&agDone) break;
+  }
+  sched.forEach(s=>{ const ks=Object.keys(s.due).sort(); res[s.d.id]=ks[ks.length-1]||now; });
+  const done=open.every(o=>o.bal<=0.005);
+  const order=[...sched.map(s=>s.d),...open.map(o=>o.d)].sort((a,b)=>(res[a.id]||'9999').localeCompare(res[b.id]||'9999'));
+  return {res,done,short,paid:r2(paid),order,end:done?Object.values(res).sort().pop()||now:null,agMonthly:r2(sched.reduce((s,x)=>s+(x.due[now]||0),0))};
+}
+
+function debtRow(d){
+  const st=effStatus(d), [sl,sc]=DEBT_ST[st], ml=monthsLate(d), rem=debtRemaining(d), sav=debtSaving(d), ag=agreementInfo(d), pc=PRIO[d.priority||'media'][1];
+  return `<div class="row" data-action="debt-detail" data-id="${d.id}">
+    <div class="avatar" style="background:${hexA(pc,.14)};color:${pc};font-weight:700;font-size:16px">${esc(d.name.slice(0,1).toUpperCase())}</div>
+    <div class="main"><div class="t">${esc(d.name)}</div>
+      <div class="s"><span class="badge" style="background:${hexA(sc,.15)};color:${sc}">${sl}</span> ${[ag&&st!=='quitada'?`${ag.paidN}/${ag.n} parcelas`:'', ml&&st==='mapear'||ml&&st==='negociando'?`${ml} ${ml>1?'meses':'mês'} em atraso`:'', sav?`<span class="green">−${Math.round(sav/debtBase(d)*100)}%</span>`:''].filter(Boolean).join(' · ')}</div></div>
+    <div class="v num">${st==='quitada'?'<span class="green">Quitada</span>':money(rem)}${debtBase(d)&&st!=='quitada'&&rem!==debtBase(d)?`<small>de ${money(debtBase(d))}</small>`:''}</div>${ICON.chev}</div>`;
+}
+
+function renderDebts(){
+  const all=db.debts, act=all.filter(d=>effStatus(d)!=='quitada'), quit=all.filter(d=>effStatus(d)==='quitada');
+  const totalOpen=act.reduce((s,d)=>s+debtRemaining(d),0), totalBase=all.reduce((s,d)=>s+debtTarget(d),0);
+  const saving=all.filter(d=>['acordo','quitada'].includes(effStatus(d))).reduce((s,d)=>s+debtSaving(d),0);
+  const pct=totalBase?Math.round((1-totalOpen/totalBase)*100):0;
+  const plan=db.debtPlan, sim=debtSim(plan.monthly,plan.strategy), sur=monthlySurplus();
+  const f=ui.debtFilter||'all', shown=f==='all'?all:all.filter(d=>effStatus(d)===f);
+  const cnt=k=>all.filter(d=>effStatus(d)===k).length;
+  view.innerHTML = header('Dívidas',{plus:'new-debt',month:false}) + (all.length?`
+  <div class="hero debt">
+    <div class="cap">Falta pagar para quitar tudo</div>
+    <div class="big num" style="margin-bottom:12px">${money(totalOpen)}</div>
+    <div class="cols">
+      <div class="col"><span>Em aberto</span><b class="num">${act.length}</b></div>
+      <div class="col"><span>Quitadas</span><b class="num">${quit.length}/${all.length}</b></div>
+      <div class="col"><span>Economia</span><b class="num">${moneyShort(saving)}</b></div>
+    </div>
+    <div class="bar"><i style="width:${pct}%"></i></div><div class="cap" style="margin-top:6px;font-size:12px">${pct}% do caminho percorrido</div>
+  </div>
+  <button class="ai-btn" data-action="assistant"><div class="ic">✨</div><div><b>Assistente de decisão</b><span>${store.sample?'Pergunte por onde começar, quanto oferecer, como negociar…':'Dicas para decidir a ordem e negociar'}</span></div></button>
+
+  <div class="section-title">Plano de quitação</div>
+  <div class="card pad">
+    <div style="font-size:15px">Quanto você consegue separar por mês?</div>
+    <div class="plan-input"><span>R$</span><input id="planMonthly" inputmode="decimal" placeholder="0,00" value="${moneyInput(plan.monthly)}"></div>
+    ${sur.surplus>0?`<div class="muted" style="font-size:13px;margin:-4px 0 12px">Sobra estimada: <b class="num">${money(sur.surplus)}</b>/mês (receitas ${money(sur.inc)} − contas ${money(sur.bills)} − média de gastos ${money(sur.avgVar)}). <a data-action="debt-use-surplus" style="color:var(--blue)">Usar este valor</a></div>`:''}
+    <div class="seg">${[['menor','Menor primeiro'],['juros','Maior juros'],['prioridade','Prioridade']].map(([k,l])=>`<button class="${(plan.strategy||'menor')===k?'on':''}" data-action="debt-strategy" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="muted" style="font-size:13px;margin-bottom:12px">${{menor:'Bola de neve: quita as menores primeiro e usa o valor liberado na próxima. Dá motivação rápida.',juros:'Avalanche: ataca primeiro a que mais cresce com juros. Economiza mais no total.',prioridade:'Começa pelas de prioridade alta (nome negativado, corte de serviço, cobrança judicial).'}[plan.strategy||'menor']}</div>
+    ${!act.length?'<b class="green">Tudo quitado! 🎉</b>':!plan.monthly&&!sim.agMonthly?'<div class="muted">Informe um valor mensal para ver em quanto tempo você quita tudo.</div>':`
+    <div style="font-size:17px;line-height:1.4">${sim.done?`Você quita tudo em <b>${monthLabel(sim.end).toLowerCase()}</b> <span class="muted">(${mIndex(sim.end)-mIndex(thisMonth())+1} meses)</span>`:'<b class="red">Com esse valor não dá para quitar tudo em 20 anos.</b> Aumente o valor mensal ou negocie descontos.'}</div>
+    ${sim.short?`<div class="red" style="font-size:13px;margin-top:6px">⚠️ As parcelas dos acordos (${money(sim.agMonthly)} este mês) passam do valor mensal informado.</div>`:''}`}
+  </div>
+  ${act.length&&(plan.monthly||sim.agMonthly)?`<div class="card list" style="margin-top:10px">${sim.order.map((d,i)=>`<div class="row" data-action="debt-detail" data-id="${d.id}"><div class="avatar" style="font-weight:700">${i+1}º</div><div class="main"><div class="t">${esc(d.name)}</div><div class="s">${sim.res[d.id]?'Quitada em '+monthShort(sim.res[d.id]):'Sem previsão'}${d.status==='acordo'?' · acordo':''}</div></div><div class="v num">${money(debtRemaining(d))}</div></div>`).join('')}</div>`:''}
+
+  <div class="section-title">Suas dívidas</div>
+  <div class="chips">${[['all','Todas ('+all.length+')'],['mapear','A negociar ('+cnt('mapear')+')'],['negociando','Negociando ('+cnt('negociando')+')'],['acordo','Acordo ('+cnt('acordo')+')'],['quitada','Quitadas ('+cnt('quitada')+')']].map(([k,l])=>`<button class="chip ${f===k?'on':''}" data-action="debt-filter" data-v="${k}">${l}</button>`).join('')}</div>
+  ${shown.length?`<div class="card list">${shown.slice().sort((a,b)=>(effStatus(a)==='quitada')-(effStatus(b)==='quitada')||debtRemaining(b)-debtRemaining(a)).map(debtRow).join('')}</div>`:'<div class="card"><div class="empty" style="padding:20px">Nada nesta etapa.</div></div>'}
+  <button class="btn" style="margin-top:10px" data-action="new-debt">＋ Adicionar dívida</button>`
+  :`<div class="card"><div class="empty"><div class="big">📉</div><b>Organize suas dívidas em atraso</b><br>Cadastre cada conta atrasada com o valor cobrado. Depois registre as propostas, feche acordos e acompanhe até quitar tudo.
+    <button class="btn primary" data-action="new-debt">Adicionar primeira dívida</button></div></div>
+    <button class="ai-btn" data-action="assistant"><div class="ic">✨</div><div><b>Assistente de decisão</b><span>Tire dúvidas sobre como começar</span></div></button>`);
+  const inp=$('#planMonthly'); if(inp) inp.addEventListener('change',()=>{ db.debtPlan.monthly=parseMoney(inp.value); save(); render(); });
+}
+
+function debtForm(d){
+  const isNew=!d; d=d||{status:'mapear',priority:'media',since:addMonths(thisMonth(),-1)};
+  const body=`<form autocomplete="off">
+    <div class="form"><div class="amount-field"><span>Valor cobrado hoje (com juros)</span><input name="current" inputmode="decimal" placeholder="R$ 0,00" value="${moneyInput(d.current)}"></div></div>
+    <div class="form">
+      <div class="field"><label>Credor</label><input name="name" placeholder="Ex.: Cartão Bradesco" value="${esc(d.name||'')}" maxlength="50"></div>
+      <div class="field"><label>Valor original</label><input name="original" inputmode="decimal" placeholder="opcional" value="${moneyInput(d.original)}"></div>
+      <div class="field"><label>Proposta</label><input name="offer" inputmode="decimal" placeholder="valor oferecido" value="${moneyInput(d.offer)}"></div>
+      <div class="field"><label>Juros ao mês (%)</label><input name="interest" inputmode="decimal" placeholder="opcional" value="${d.interest?String(d.interest).replace('.',','):''}"></div>
+      <div class="field"><label>Atrasada desde</label><input name="since" type="month" value="${d.since||''}"></div>
+    </div>
+    <div class="form"><div class="field col"><label>Prioridade</label>${segField('priority',[['alta','Alta'],['media','Média'],['baixa','Baixa']],d.priority||'media')}</div></div>
+    <p class="hint">Alta: nome negativado, risco de corte (luz, água, internet), cobrança judicial ou bem financiado.</p>
+    <div class="form"><div class="field col"><label>Etapa</label>${segField('status',[['mapear','A negociar'],['negociando','Negociando']],['mapear','negociando'].includes(d.status)?d.status:'negociando')}</div></div>
+    <div class="form">
+      <div class="field"><label>Contato</label><input name="contact" placeholder="telefone, site, app" value="${esc(d.contact||'')}" maxlength="80"></div>
+      <div class="field"><textarea name="notes" placeholder="Observações (nº do contrato, protocolo…)">${esc(d.notes||'')}</textarea></div>
+    </div></form>
+    ${!isNew?`<button class="btn danger" data-action="debt-del" data-id="${d.id}">Excluir dívida</button>`:''}`;
+  openSheet({title:isNew?'Nova dívida':'Editar dívida',body,saveLabel:isNew?'Adicionar':'Salvar',
+    onMount:sh=>{ if(isNew) setTimeout(()=>$('[name=current]',sh).focus(),350); },
+    onSave:sh=>{
+      const f=$('form',sh), g=n=>f.elements[n].value; const name=g('name').trim(), current=parseMoney(g('current'));
+      if(!name){ toast('Informe o credor'); return false; } if(!current&&!parseMoney(g('original'))){ toast('Informe o valor'); return false; }
+      const data={name,current,original:parseMoney(g('original'))||null,offer:parseMoney(g('offer'))||null,interest:parseFloat(String(g('interest')).replace(',','.'))||null,
+        since:g('since')||null,priority:g('priority'),contact:g('contact').trim(),notes:g('notes').trim()};
+      if(isNew){ db.debts.push({id:uid(),created:Date.now(),status:g('status'),history:[{date:today(),text:'Dívida cadastrada'}],...data}); }
+      else { const x=debtById(d.id); Object.assign(x,data); if(['mapear','negociando'].includes(x.status)) x.status=g('status'); }
+      save(); render(); refreshDebtDetails(); toast(isNew?'Dívida adicionada':'Dívida atualizada');
+    }});
+}
+
+function debtDetail(id){
+  const d=debtById(id); if(!d) return;
+  const st=effStatus(d), ag=agreementInfo(d), sav=debtSaving(d), ml=monthsLate(d);
+  const body=`<div class="hero debt" style="box-shadow:none${st==='quitada'?';background:linear-gradient(135deg,#34C759,#30B0C7)':''}">
+      <div class="cap">${st==='quitada'?'Dívida quitada 🎉':'Falta pagar'}</div><div class="big num" style="margin-bottom:10px">${money(st==='quitada'?debtTarget(d):debtRemaining(d))}</div>
+      <div class="cols" style="grid-template-columns:1fr 1fr"><div class="col"><span>Cobrado</span><b class="num">${money(debtBase(d))}</b></div><div class="col"><span>${sav?'Economia':'Proposta'}</span><b class="num">${sav?money(sav)+' ('+Math.round(sav/debtBase(d)*100)+'%)':(d.offer?money(d.offer):'—')}</b></div></div></div>
+    <div class="pipeline">${Object.entries(DEBT_ST).map(([k,[l,c]])=>`<button class="${st===k?'on':''}" style="${st===k?`background:${c}`:''}" data-action="debt-status" data-id="${id}" data-v="${k}">${l}</button>`).join('')}</div>
+    ${ag?`<div class="section-title">Acordo</div><div class="card"><div class="stat-grid">
+      <div><span>Total do acordo</span><b class="num">${money(ag.total)}</b></div><div><span>Parcelas pagas</span><b class="num">${ag.paidN} de ${ag.n}</b></div>
+      <div><span>${d.agreement.entry?'Entrada':'Parcela'}</span><b class="num">${d.agreement.entry?money(d.agreement.entry)+(ag.entryPaid?' ✓':''):money(d.agreement.value)}</b></div><div><span>Termina em</span><b>${ag.end?monthShort(ag.end):'—'}</b></div></div></div>
+      <p class="hint" style="margin:8px 0 0">As parcelas estão em <b>Contas</b>. Marque como paga lá que o saldo do banco e esta dívida se atualizam.</p>`:''}
+    <div class="section-title">Detalhes</div>
+    <div class="card list plain">
+      ${d.original?`<div class="row"><div class="main"><div class="t">Valor original</div></div><div class="v num">${money(d.original)}</div></div>`:''}
+      ${ml!==null?`<div class="row"><div class="main"><div class="t">Em atraso desde</div></div><div class="v">${monthShort(d.since)} · ${ml} ${ml===1?'mês':'meses'}</div></div>`:''}
+      ${d.interest?`<div class="row"><div class="main"><div class="t">Juros</div></div><div class="v">${String(d.interest).replace('.',',')}% ao mês</div></div>`:''}
+      <div class="row"><div class="main"><div class="t">Prioridade</div></div><div class="v" style="color:${PRIO[d.priority||'media'][1]}">${PRIO[d.priority||'media'][0]}</div></div>
+      ${d.contact?`<div class="row"><div class="main"><div class="t">Contato</div><div class="s">${esc(d.contact)}</div></div></div>`:''}
+      ${d.notes?`<div class="row"><div class="main"><div class="s" style="font-size:15px;color:var(--label)">${esc(d.notes)}</div></div></div>`:''}
+    </div>
+    <div style="height:14px"></div>
+    ${st!=='quitada'?`<button class="btn" data-action="debt-log" data-id="${id}">📞 Registrar contato ou proposta</button>
+    ${!ag?`<button class="btn primary" data-action="debt-agree" data-id="${id}">🤝 Fechar acordo</button><button class="btn" data-action="debt-payoff" data-id="${id}">✅ Quitei à vista</button>`:''}`:''}
+    <button class="btn" data-action="assistant" data-id="${id}" data-q="Me ajude a negociar a dívida com ${esc(d.name)}: o que devo propor e como falar com eles?">✨ Pedir ajuda ao assistente</button>
+    <div class="section-title">Histórico</div>
+    <div class="card list plain">${(d.history||[]).slice().reverse().map(h=>`<div class="row"><div class="main"><div class="t" style="white-space:normal;font-size:15px">${esc(h.text)}</div><div class="s">${new Date(h.date+'T12:00').toLocaleDateString('pt-BR')}</div></div></div>`).join('')||'<div class="empty" style="padding:16px">Sem registros.</div>'}</div>
+    <div style="height:14px"></div><button class="btn" data-action="edit-debt" data-id="${id}">Editar dívida</button>`;
+  const s=openSheet({title:d.name,body,cancelLabel:'Fechar'}); s.el.dataset.debtDetail=id;
+}
+function refreshDebtDetails(){ sheets.filter(s=>s.el.dataset.debtDetail).forEach(s=>{ const id=s.el.dataset.debtDetail, sc=s.el.querySelector('.body').scrollTop; s.el.remove(); s.bd.remove(); sheets.splice(sheets.indexOf(s),1);
+  if(debtById(id)){ debtDetail(id); const n=sheets[sheets.length-1]; n.el.style.transition='none'; n.bd.style.transition='none'; n.el.classList.add('show'); n.bd.classList.add('show'); n.el.querySelector('.body').scrollTop=sc; requestAnimationFrame(()=>{n.el.style.transition='';n.bd.style.transition='';}); } }); }
+
+function logForm(d){
+  const body=`<form autocomplete="off"><div class="form"><div class="field"><textarea name="text" placeholder="O que aconteceu? Ex.: Liguei, ofereceram 40% de desconto à vista até dia 20. Protocolo 12345."></textarea></div></div>
+    <div class="form"><div class="field"><label>Nova proposta</label><input name="offer" inputmode="decimal" placeholder="R$ (opcional)"></div></div>
+    <p class="hint">Se informar um valor, ele vira a proposta atual da dívida.</p></form>`;
+  openSheet({title:'Registrar contato',body,saveLabel:'Salvar',onMount:sh=>setTimeout(()=>$('textarea',sh).focus(),350),onSave:sh=>{
+    const f=$('form',sh), text=f.elements.text.value.trim(), offer=parseMoney(f.elements.offer.value);
+    if(!text&&!offer){ toast('Escreva o que aconteceu'); return false; }
+    const x=debtById(d.id); (x.history=x.history||[]).push({date:today(),text:(text||'Nova proposta')+(offer?` — proposta: ${money(offer)}`:'')});
+    if(offer) x.offer=offer; if(x.status==='mapear') x.status='negociando';
+    save(); render(); refreshDebtDetails(); toast('Registrado');
+  }});
+}
+
+function agreementForm(d){
+  const val=d.offer||debtBase(d);
+  const body=`<form autocomplete="off">
+    <div class="form">
+      <div class="field"><label>Entrada</label><input name="entry" inputmode="decimal" placeholder="R$ 0,00 (opcional)"></div>
+      <div class="field"><label>Nº de parcelas</label><input name="n" type="number" inputmode="numeric" min="1" max="120" value="1"></div>
+      <div class="field"><label>Valor da parcela</label><input name="value" inputmode="decimal" value="${moneyInput(val)}"></div>
+      <div class="field"><label>1ª parcela em</label><input name="first" type="month" value="${addMonths(thisMonth(),1)}"></div>
+      <div class="field"><label>Vence todo dia</label><input name="day" type="number" inputmode="numeric" min="1" max="31" value="10"></div>
+    </div>
+    ${accField('account','Pagar com',mainAcc()?mainAcc().id:'')}
+    <div class="card pad" id="agSum" style="font-size:15px"></div>
+    <p class="hint" style="margin-top:8px">As parcelas (e a entrada, se houver) entram em <b>Contas</b> automaticamente, com a tag do credor.</p></form>`;
+  openSheet({title:'Fechar acordo',body,saveLabel:'Salvar',
+    onMount:sh=>{ const f=$('form',sh); const upd=()=>{ const e=parseMoney(f.elements.entry.value), n=parseInt(f.elements.n.value)||0, v=parseMoney(f.elements.value.value), tot=e+n*v, base=debtBase(d);
+      const sur=monthlySurplus().surplus;
+      $('#agSum',sh).innerHTML=`Total do acordo: <b class="num">${money(tot)}</b>${base>tot?` · <span class="green">economia de ${money(base-tot)} (${Math.round((1-tot/base)*100)}%)</span>`:''}${sur>0&&v>sur?`<div class="red" style="margin-top:6px">⚠️ A parcela passa da sua sobra estimada (${money(sur)}/mês).</div>`:''}`; };
+      ['entry','n','value'].forEach(k=>f.elements[k].addEventListener('input',upd)); upd(); },
+    onSave:sh=>{
+      const f=$('form',sh), g=k=>f.elements[k].value; const entry=parseMoney(g('entry')), n=Math.max(1,parseInt(g('n'))||1), value=parseMoney(g('value')), first=g('first')||addMonths(thisMonth(),1), day=Math.min(31,Math.max(1,parseInt(g('day'))||10));
+      if(!value){ toast('Informe o valor da parcela'); return false; }
+      const x=debtById(d.id), tag=createTag(x.name), acc=g('account')||null;
+      const bill={id:uid(),created:Date.now(),name:'Acordo '+x.name,amount:value,type:'parcelada',installments:n,start:first,end:null,dueDay:day,category:'emprestimo',tags:[tag.id],notes:'Acordo da dívida com '+x.name,account:acc};
+      db.bills.push(bill);
+      let entryBillId=null;
+      if(entry){ const eb={id:uid(),created:Date.now(),name:'Entrada acordo '+x.name,amount:entry,type:'parcelada',installments:1,start:thisMonth(),end:null,dueDay:new Date().getDate(),category:'emprestimo',tags:[tag.id],notes:'',account:acc}; db.bills.push(eb); entryBillId=eb.id; }
+      x.agreement={entry,installments:n,value,firstMonth:first,dueDay:day,billId:bill.id,entryBillId}; x.status='acordo';
+      (x.history=x.history||[]).push({date:today(),text:`Acordo fechado: ${entry?'entrada de '+money(entry)+' + ':''}${n}x de ${money(value)} (total ${money(entry+n*value)})`});
+      save(); render(); refreshDebtDetails(); toast('Acordo registrado · parcelas em Contas');
+    }});
+}
+
+function payoffForm(d){
+  const body=`<form autocomplete="off">
+    <div class="form"><div class="amount-field"><span>Quanto você pagou?</span><input name="amount" inputmode="decimal" value="${moneyInput(debtRemaining(d)||debtTarget(d))}"></div></div>
+    <div class="form"><div class="field"><label>Data</label><input name="date" type="date" value="${today()}"></div></div>
+    ${accField('account','Saiu de',mainAcc()?mainAcc().id:'','Não descontar')}</form>
+    <p class="hint">Fica registrado como gasto (categoria Empréstimo) e a dívida vai para Quitadas.</p>`;
+  openSheet({title:'Quitar à vista',body,saveLabel:'Quitar',onSave:sh=>{
+    const f=$('form',sh), amount=parseMoney(f.elements.amount.value); if(!amount){ toast('Informe o valor'); return false; }
+    const x=debtById(d.id), acc=f.elements.account.value||null, date=f.elements.date.value||today();
+    db.expenses.push({id:uid(),created:Date.now(),desc:'Quitação '+x.name,amount,date,category:'emprestimo',method:'Pix',tags:[createTag(x.name).id],account:acc});
+    x.status='quitada'; x.paidAmount=amount; x.paidAt=date; (x.history=x.history||[]).push({date,text:`Quitada à vista por ${money(amount)}`});
+    save(); render(); refreshDebtDetails(); toastBal(acc,'Dívida quitada 🎉');
+  }});
+}
+
+/* ============ Assistente ============ */
+function financeContext(){
+  const m=thisMonth(), sur=monthlySurplus(), plan=db.debtPlan||{}, sim=debtSim(plan.monthly||0,plan.strategy||'menor');
+  return JSON.stringify({hoje:today(),
+    saldo_em_conta:db.accounts.map(a=>({banco:a.name,saldo:accBalance(a.id)})),
+    receitas_do_mes:incomesForMonth(m).map(i=>({nome:i.name,valor:i.amount,tipo:i.type==='unica'?'única':'mensal',recebida:!!db.receipts[i.id+'|'+m]})),
+    contas_do_mes:billsForMonth(m).map(x=>({nome:x.b.name,valor:x.amount,paga:x.paid,dia:x.due,parcela:x.n?`${x.n}/${x.of}`:null})),
+    media_gastos_variaveis_ultimos_3_meses:sur.avgVar, sobra_estimada_por_mes:sur.surplus,
+    dividas:db.debts.map(d=>{ const ag=agreementInfo(d); return {credor:d.name,etapa:DEBT_ST[effStatus(d)][0],valor_original:d.original,valor_cobrado_hoje:d.current,proposta_atual:d.offer,juros_ao_mes_pct:d.interest,
+      atrasada_desde:d.since,prioridade:PRIO[d.priority||'media'][0],falta_pagar:debtRemaining(d),
+      acordo:ag?{entrada:d.agreement.entry,parcelas:ag.n,valor_parcela:d.agreement.value,parcelas_pagas:ag.paidN,falta:ag.remaining,termina:ag.end}:null,
+      historico:(d.history||[]).slice(-6).map(h=>h.date+': '+h.text),observacoes:d.notes||null}; }),
+    plano:{valor_mensal_para_dividas:plan.monthly||0,estrategia:{menor:'menor primeiro (bola de neve)',juros:'maior juros primeiro (avalanche)',prioridade:'prioridade'}[plan.strategy||'menor'],
+      previsao_quitar_tudo:sim.end,parcelas_de_acordos_cabem:!sim.short}});
+}
+const ASSIST_RULES=`Você é o assistente financeiro dentro do app "Minhas Finanças". A pessoa mora no Brasil e está organizando e negociando dívidas em atraso para quitar todas.
+Responda em português do Brasil, de forma acolhedora, direta e prática. Seja breve (até ~180 palavras, salvo se pedirem um roteiro ou mensagem). Use listas curtas quando ajudar e mostre as contas quando sugerir valores.
+Baseie-se SOMENTE nos dados abaixo. Se faltar informação (ex.: juros, proposta, renda), diga o que falta e sugira cadastrar no app. Não invente números, taxas, programas ou leis. Não prometa resultados.
+Você pode: sugerir a ordem de quitação (bola de neve = menores primeiro; avalanche = maiores juros primeiro; e priorizar o que gera negativação, corte de serviço essencial ou cobrança judicial), dizer quanto oferecer de entrada e de parcela para caber na sobra mensal com folga, escrever roteiros e mensagens de negociação, apontar acordos que não cabem no orçamento e cortes possíveis nos gastos.
+Lembre: um bom acordo cabe no mês com folga; pedir desconto para pagamento à vista costuma valer a pena; registrar protocolo de cada contato. Isso não é aconselhamento jurídico.
+
+DADOS ATUAIS DO APP (JSON):
+`;
+function mdLite(t){
+  const lines=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').split('\n'); let html='', inList=false;
+  lines.forEach(l=>{ const m=l.match(/^\s*(?:[-•*]|\d+[.)])\s+(.*)/);
+    if(m){ if(!inList){ html+='<ul>'; inList=true; } html+='<li>'+m[1]+'</li>'; }
+    else { if(inList){ html+='</ul>'; inList=false; } if(l.trim()) html+='<p>'+l.replace(/^#+\s*/,'')+'</p>'; } });
+  if(inList) html+='</ul>'; return html;
+}
+function localTips(){
+  const act=db.debts.filter(d=>effStatus(d)!=='quitada'), plan=db.debtPlan, sim=debtSim(plan.monthly,plan.strategy), sur=monthlySurplus(), tips=[];
+  if(!act.length) tips.push(db.debts.length?'Todas as dívidas cadastradas estão quitadas. 🎉 Que tal começar uma reserva de emergência com o valor que sobrava?':'Comece cadastrando cada dívida em atraso com o <b>valor cobrado hoje</b>. Peça o valor atualizado ao credor ou consulte no app/site dele.');
+  if(sur.surplus>0) tips.push(`Pelos seus dados, sobram cerca de <b>${money(sur.surplus)}</b> por mês. Um acordo seguro usa no máximo uns 70% disso (≈ <b>${money(sur.surplus*0.7)}</b>), para sobrar folga para imprevistos.`);
+  else tips.push('Cadastre suas receitas e contas fixas para o app calcular quanto sobra por mês para negociar.');
+  const hi=act.filter(d=>d.priority==='alta'&&d.status!=='acordo'); if(hi.length) tips.push(`Priorize: <b>${hi.map(d=>esc(d.name)).join(', ')}</b> (prioridade alta). Dívidas que negativam o nome, cortam serviços essenciais ou viram processo pesam mais.`);
+  const noOffer=act.filter(d=>d.status==='mapear'); if(noOffer.length) tips.push(`Ainda falta pedir proposta para <b>${noOffer.length}</b> dívida${noOffer.length>1?'s':''}. Pergunte sempre o valor <b>à vista</b> e o <b>parcelado</b>: o desconto à vista costuma ser bem maior.`);
+  const withInt=act.filter(d=>d.interest&&d.status!=='acordo').sort((a,b)=>b.interest-a.interest); if(withInt.length) tips.push(`A que mais cresce é <b>${esc(withInt[0].name)}</b> (${String(withInt[0].interest).replace('.',',')}% ao mês). Pela estratégia "Maior juros", ela vem primeiro.`);
+  const small=act.filter(d=>d.status!=='acordo').sort((a,b)=>debtRemaining(a)-debtRemaining(b))[0]; if(small) tips.push(`A menor é <b>${esc(small.name)}</b> (${money(debtRemaining(small))}). Quitá-la primeiro dá uma vitória rápida e libera dinheiro para a próxima.`);
+  if(sim.short) tips.push('<span class="red">Atenção: as parcelas dos acordos já fechados passam do valor mensal do plano.</span> Evite fechar novos acordos até sobrar folga.');
+  if(sim.done&&sim.end) tips.push(`Com ${money(plan.monthly)} por mês você quita tudo em <b>${monthLabel(sim.end).toLowerCase()}</b>.`);
+  tips.push('Em cada contato, anote o protocolo e o nome do atendente em "Registrar contato". Só pague com o acordo por escrito (e-mail, app ou boleto oficial do credor).');
+  return tips;
+}
+function openAssistant(q,debtId){
+  if(!store.sample){
+    const body=`<div class="card pad"><ul class="tips">${localTips().map(t=>`<li>${t}</li>`).join('')}</ul></div>
+      <p class="hint" style="margin:12px 0 0">💬 O assistente que conversa e responde suas perguntas usa o Claude e funciona quando você abre o app pelo link do Claude (artefato "Minhas Finanças"). Aqui no navegador você vê estas dicas automáticas, calculadas com seus dados.</p>`;
+    openSheet({title:'Assistente',body,cancelLabel:'Fechar'}); return;
+  }
+  const turns=ui.chat=ui.chat||[];
+  const sugg=['Por qual dívida eu começo?','Quanto consigo oferecer por mês sem apertar?','Escreva uma mensagem para pedir desconto à vista','Meu plano está realista?'];
+  const body=`<div class="chat" id="chatLog"></div>
+    <div class="chips" id="chatSugg" style="padding-top:8px">${sugg.map(s=>`<button class="chip" data-action="chat-q" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+    <div class="chat-input"><textarea rows="1" placeholder="Pergunte ao assistente…"></textarea><button aria-label="Enviar">↑</button></div>
+    <p class="hint" style="margin:6px 0 0;padding:0;font-size:12px">O assistente lê os dados do app para responder. Ele ajuda a decidir, mas confira os valores com o credor.</p>`;
+  const sh=openSheet({title:'✨ Assistente',body,cancelLabel:'Fechar'}).el;
+  const log=$('#chatLog',sh), ta=$('textarea',sh), btn=$('.chat-input button',sh), bodyEl=sh.querySelector('.body');
+  let ctl=null;
+  const add=(role,text)=>{ const b=document.createElement('div'); b.className='bubble '+(role==='user'?'me':'ai'); if(role==='user') b.textContent=text; else b.innerHTML=mdLite(text); log.append(b); bodyEl.scrollTop=bodyEl.scrollHeight; return b; };
+  if(!turns.length) add('assistant','Oi! Eu vejo suas dívidas, contas, gastos e saldo aqui no app. Posso ajudar a decidir por onde começar, quanto oferecer e como negociar. O que você quer resolver?');
+  turns.forEach(t=>add(t.role,t.content));
+  ta.addEventListener('input',()=>{ ta.style.height='auto'; ta.style.height=Math.min(120,ta.scrollHeight)+'px'; });
+  ta.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); sh.sendChat(); } });
+  btn.onclick=()=>{ if(ctl){ ctl.abort(); return; } sh.sendChat(); };
+  sh.sendChat=async()=>{
+    const text=ta.value.trim(); if(!text||ctl) return; ta.value=''; ta.style.height='auto'; $('#chatSugg',sh).style.display='none';
+    turns.push({role:'user',content:text}); add('user',text);
+    const out=add('assistant',''); out.classList.add('wait'); out.textContent='Pensando…';
+    ctl=new AbortController(); btn.textContent='■'; btn.classList.add('stop');
+    const focus=debtId&&debtById(debtId)?`\n\n(A pergunta é sobre a dívida com "${debtById(debtId).name}".)`:'';
+    try{
+      const {text:ans}=await store.sample([{role:'user',content:ASSIST_RULES+financeContext()+focus},...turns.slice(-12)],
+        {cache:false,signal:ctl.signal,onText:({text})=>{ out.classList.remove('wait'); out.innerHTML=mdLite(text); bodyEl.scrollTop=bodyEl.scrollHeight; }});
+      out.classList.remove('wait'); out.innerHTML=mdLite(ans); turns.push({role:'assistant',content:ans});
+    }catch(e){
+      out.classList.remove('wait');
+      if(e&&e.text){ out.innerHTML=mdLite(e.text); turns.push({role:'assistant',content:e.text}); }
+      else { out.remove(); turns.pop(); }
+      const code=e&&e.code;
+      if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(code)){ store.sample=null; toast('Assistente indisponível. Mostrando dicas automáticas.'); closeSheet(sheets[sheets.length-1]); setTimeout(()=>openAssistant(),400); }
+      else if(code==='rate_limited') toast('Muitas perguntas seguidas. Tente de novo daqui a pouco.');
+      else if(code!=='cancelled') toast('Não consegui responder agora. Tente de novo.');
+    }finally{ ctl=null; btn.textContent='↑'; btn.classList.remove('stop'); }
+  };
+  if(q){ ta.value=q; sh.sendChat(); }
+}
+
 /* ============ Ações ============ */
 function toggleRecv(id){
   const k=id+'|'+ui.month;
@@ -930,6 +1290,20 @@ const actions={
   'pick-cat':el=>{ const g=el.parentElement; $$('button',g).forEach(b=>b.classList.toggle('on',b===el)); g.nextElementSibling.value=el.dataset.v; },
   'pick-color':el=>{ const g=el.parentElement; $$('button',g).forEach(b=>b.classList.toggle('on',b===el)); g.nextElementSibling.value=el.dataset.v; },
   'pick-tag':el=>el.classList.toggle('on'),
+  'new-debt':()=>debtForm(),
+  'edit-debt':el=>debtForm(debtById(el.dataset.id)),
+  'debt-detail':el=>debtDetail(el.dataset.id),
+  'debt-filter':el=>{ ui.debtFilter=el.dataset.v; render(); },
+  'debt-strategy':el=>{ db.debtPlan.strategy=el.dataset.v; save(); render(); },
+  'debt-use-surplus':()=>{ db.debtPlan.monthly=Math.max(0,Math.round(monthlySurplus().surplus)); save(); render(); },
+  'debt-status':el=>{ const d=debtById(el.dataset.id); const st=el.dataset.v; if(st==='acordo'&&!d.agreement){ agreementForm(d); return; } if(st==='quitada'&&d.status!=='quitada'){ payoffForm(d); return; }
+    d.status=st; (d.history=d.history||[]).push({date:today(),text:'Status: '+DEBT_ST[st][0]}); save(); render(); refreshDebtDetails(); },
+  'debt-log':el=>logForm(debtById(el.dataset.id)),
+  'debt-agree':el=>agreementForm(debtById(el.dataset.id)),
+  'debt-payoff':el=>payoffForm(debtById(el.dataset.id)),
+  'debt-del':el=>confirmDanger('A dívida sai do painel. Contas de acordo já criadas continuam em Contas.','Excluir dívida',()=>{ db.debts=db.debts.filter(d=>d.id!==el.dataset.id); save(); while(sheets.length) closeSheet(sheets[sheets.length-1]); render(); toast('Dívida excluída'); }),
+  'assistant':el=>openAssistant(el.dataset.q||'', el.dataset.id||''),
+  'chat-q':el=>{ const sh=el.closest('.sheet'); const ta=$('textarea',sh); ta.value=el.dataset.q; sh.sendChat(); },
   'add-inline-tag':el=>{ const box=el.closest('.field'); const inp=$('[data-newtag]',box); const t=createTag(inp.value); if(!t) return;
     const sel=[...getTags(box),t.id]; $('.tagpicks',box).innerHTML=tagPicks(sel); inp.value=''; },
   'del-bill':el=>confirmDanger('A conta e o histórico de pagamentos serão apagados.','Excluir conta',()=>{ const id=el.dataset.id; db.bills=db.bills.filter(x=>x.id!==id); Object.keys(db.payments).forEach(k=>{if(k.startsWith(id+'|')) delete db.payments[k];}); save(); closeSheet(sheets[sheets.length-1]); render(); refreshTagDetails(); toast('Conta excluída'); }),
