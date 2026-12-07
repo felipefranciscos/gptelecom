@@ -364,8 +364,21 @@ const esc = s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':
 const BRL = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const money = v=>BRL.format(v||0);
 const moneyShort = v=>{const a=Math.abs(v); if(a>=1e6) return 'R$ '+(v/1e6).toFixed(1).replace('.',',')+' mi'; if(a>=1e4) return 'R$ '+(v/1e3).toFixed(1).replace('.',',')+' mil'; return money(v);};
-function parseMoney(s){ s=String(s||'').replace(/[^\d,.-]/g,''); if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); const n=parseFloat(s); return isFinite(n)?Math.round(n*100)/100:0; }
-const moneyInput = v=>v?v.toFixed(2).replace('.',','):'';
+/* Entende "1.500", "1.500,50", "1500,5", "1,500.50", "1500.50", "R$ 25" etc. */
+function parseMoney(s){
+  s=String(s||'').trim(); const neg=/^-|^\(|-$/.test(s.replace(/[R$\s]/g,'')); s=s.replace(/[^\d,.]/g,'');
+  if(!s) return 0;
+  const lc=s.lastIndexOf(','), ld=s.lastIndexOf('.'), last=Math.max(lc,ld);
+  let int=s, dec='';
+  if(last>=0){
+    const sep=s[last], tail=s.slice(last+1), both=lc>=0&&ld>=0, many=s.split(sep).length>2;
+    const isDec = both || (!many && tail.length!==3) ;
+    if(isDec){ int=s.slice(0,last); dec=tail; }
+  }
+  const n=parseFloat((int.replace(/[.,]/g,'')||'0')+'.'+(dec.replace(/[.,]/g,'')||'0'));
+  return isFinite(n)?Math.round((neg?-n:n)*100)/100:0;
+}
+const moneyInput = v=>v?v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'';
 const today = ()=>{const d=new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;};
 const thisMonth = ()=>today().slice(0,7);
 const mIndex = ym=>{const [y,m]=ym.split('-').map(Number); return y*12+m-1;};
@@ -1433,6 +1446,10 @@ function togglePaid(id){
 }
 function tagDetailInstant(id){ tagDetail(id); const s=sheets[sheets.length-1]; s.el.style.transition='none'; s.bd.style.transition='none'; s.el.classList.add('show'); s.bd.classList.add('show'); requestAnimationFrame(()=>{s.el.style.transition='';s.bd.style.transition='';}); return s; }
 
+document.addEventListener('focusout',e=>{
+  const el=e.target; if(!el.matches||!el.matches('input[inputmode=decimal]')||el.name==='interest'||!el.value.trim()) return;
+  const v=parseMoney(el.value); el.value=v?(v<0?'-':'')+moneyInput(Math.abs(v)):'';
+});
 const actions={
   'go':el=>{ui.tab=el.dataset.tab; render(); scrollTo(0,0);},
   'month':el=>{ui.month=addMonths(ui.month,+el.dataset.d); render();},
