@@ -303,6 +303,18 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
   .bot,.bot *,#view.enter>*,.bubble,.tips li,.celebrate i,.bot-fab .ping{animation:none!important}
   .celebrate i{display:none}
 }
+
+/* Arrastar conta: → paga, ← edita */
+.card.list{position:relative}
+.row[data-swipe]{touch-action:pan-y;background:var(--card);z-index:1}
+.row[data-swipe].swiping{transition:none!important;background:var(--card)}
+.row[data-swipe].snap{transition:transform .28s cubic-bezier(.2,.9,.3,1)}
+.swipe-bg{position:absolute;left:0;right:0;z-index:0;display:flex;align-items:center;justify-content:space-between;padding:0 22px;color:#fff;font-weight:600;font-size:15px;pointer-events:none}
+.swipe-bg.pay{background:var(--green)}.swipe-bg.undo{background:var(--orange)}.swipe-bg.edit{background:var(--blue);justify-content:flex-end}
+.swipe-bg span{display:flex;align-items:center;gap:8px;opacity:.55;transform:scale(.85);transition:transform .18s,opacity .18s}
+.swipe-bg.armed span{opacity:1;transform:scale(1.08)}
+.swipe-bg span i{font-style:normal;font-size:20px}
+.swipe-hint{text-align:center;font-size:13px;line-height:1.4;color:var(--label2);margin:4px 8px 10px}
 </style>
 </head>
 <body>
@@ -557,7 +569,7 @@ function billRow(x, showMonth){
   const b=x.b, c=CAT[b.category]||CAT.outros;
   const status = x.paid ? `<span class="badge green">Pago</span>` : x.late ? `<span class="badge red">Atrasada</span>` : x.soon ? `<span class="badge orange">Vence em breve</span>` : '';
   const inst = b.type==='parcelada' ? `Parcela ${x.n}/${x.of}` : 'Mensal';
-  return `<div class="row ${x.paid?'paid':''}">
+  return `<div class="row ${x.paid?'paid':''}" data-swipe="${b.id}" data-paid="${x.paid?1:''}">
     <button class="check ${x.paid?'on':''}" data-action="toggle-paid" data-id="${b.id}" aria-label="Marcar como pago">${ICON.check}</button>
     <div class="main" data-action="edit-bill" data-id="${b.id}">
       <div class="t">${c.emoji} ${esc(b.name)}</div>
@@ -659,7 +671,7 @@ function renderBills(){
   <div class="seg">${[['pending','Pendentes ('+list.filter(x=>!x.paid).length+')'],['paid','Pagas ('+list.filter(x=>x.paid).length+')'],['all','Todas']].map(([k,l])=>`<button class="${ui.billFilter===k?'on':''}" data-action="bill-filter" data-v="${k}">${l}</button>`).join('')}</div>
   ${usedTags.length?`<div class="chips"><button class="chip ${!ui.billTag?'on':''}" data-action="bill-tag" data-v="">Todas as tags</button>${usedTags.map(tg=>`<button class="chip ${ui.billTag===tg.id?'on':''}" data-action="bill-tag" data-v="${tg.id}"><span class="dot" style="background:${tg.color}"></span>${esc(tg.name)}</button>`).join('')}</div>`:''}
   ${shown.length?`<div class="summary-line"><span>${shown.length} conta${shown.length>1?'s':''}</span><span class="num">Total ${money(sum)}</span></div>
-  <div class="card list">${shown.map(x=>billRow(x)).join('')}</div>`
+  ${swipeHint()}<div class="card list">${shown.map(x=>billRow(x)).join('')}</div>`
   :`<div class="card"><div class="empty"><div class="big">${t.bills.length?'🎉':'🗓️'}</div>${t.bills.length?(ui.billFilter==='pending'?'Tudo pago neste mês!':'Nada por aqui.'):'Nenhuma conta ou prestação neste mês.'}
     ${!t.bills.length?'<button class="btn primary" data-action="new-bill">Cadastrar conta</button>':''}</div></div>`}
   ${t.bills.length?`<div class="section-title">Resumo do mês</div><div class="card"><div class="stat-grid">
@@ -756,7 +768,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar todos os dados</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v1.8</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v1.9</p>`;
   deskButton();
 }
 
@@ -1454,6 +1466,41 @@ document.addEventListener('input',e=>{
   const end=el.value.length; try{ el.setSelectionRange(end,end); }catch(_){}
 },true);
 document.addEventListener('focusin',e=>{ const el=e.target; if(el.matches&&el.matches('input[data-money]')) setTimeout(()=>{ const end=el.value.length; try{ el.setSelectionRange(end,end); }catch(_){} },0); });
+/* ============ Arrastar conta (→ pagar · ← editar) ============ */
+(function(){
+  const TH=90; let st=null, swallowUntil=0;
+  const reset=()=>{ if(!st) return; const {row,bg}=st; row.classList.remove('swiping'); row.classList.add('snap'); row.style.transform='';
+    setTimeout(()=>{ row.classList.remove('snap'); bg&&bg.remove(); },300); st=null; };
+  document.addEventListener('pointerdown',e=>{
+    if(e.button>0) return; const row=e.target.closest&&e.target.closest('.row[data-swipe]'); if(!row||st) return;
+    st={row,id:row.dataset.swipe,paid:!!row.dataset.paid,x0:e.clientX,y0:e.clientY,dx:0,on:false,armed:false,bg:null,pid:e.pointerId};
+  });
+  document.addEventListener('pointermove',e=>{
+    if(!st||e.pointerId!==st.pid) return; const dx=e.clientX-st.x0, dy=e.clientY-st.y0;
+    if(!st.on){ if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){ st=null; return; } if(Math.abs(dx)<10) return;
+      st.on=true; st.row.classList.add('swiping'); try{ st.row.setPointerCapture(e.pointerId); }catch(_){}
+      const bg=document.createElement('div'); bg.className='swipe-bg'; bg.style.top=st.row.offsetTop+'px'; bg.style.height=st.row.offsetHeight+'px';
+      st.row.parentNode.insertBefore(bg,st.row); st.bg=bg; }
+    const w=st.row.offsetWidth, lim=w*0.6, v=Math.abs(dx)>lim?Math.sign(dx)*(lim+(Math.abs(dx)-lim)*0.25):dx;
+    st.dx=dx; st.row.style.transform=`translateX(${v}px)`;
+    const right=dx>0, bg=st.bg; bg.className='swipe-bg '+(right?(st.paid?'undo':'pay'):'edit');
+    bg.innerHTML=right?`<span><i>${st.paid?'↺':'✓'}</i>${st.paid?'Desfazer pagamento':'Pagar'}</span>`:`<span>Editar<i>✎</i></span>`;
+    const armed=Math.abs(dx)>=TH; if(armed!==st.armed){ st.armed=armed; if(armed&&navigator.vibrate) navigator.vibrate(8); } bg.classList.toggle('armed',armed);
+  });
+  const end=e=>{
+    if(!st||e.pointerId!==st.pid) return; if(!st.on){ st=null; return; }
+    swallowUntil=Date.now()+400; const {id,dx,row}=st, go=Math.abs(dx)>=TH;
+    if(e.type==='pointercancel'||!go) return reset();
+    try{ localStorage.setItem('financas.swiped','1'); }catch(_){}
+    if(dx>0){ row.classList.remove('swiping'); row.classList.add('snap'); row.style.transform=`translateX(${row.offsetWidth}px)`;
+      const s0=st; st=null; setTimeout(()=>{ s0.bg&&s0.bg.remove(); togglePaid(id); },220); }
+    else { reset(); const b=db.bills.find(x=>x.id===id); if(b) setTimeout(()=>billForm(b),120); }
+  };
+  document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end);
+  document.addEventListener('click',e=>{ if(Date.now()<swallowUntil&&e.target.closest&&e.target.closest('.row[data-swipe]')){ e.stopPropagation(); e.preventDefault(); } },true);
+})();
+const swipeHint=()=>{ try{ if(localStorage.getItem('financas.swiped')) return ''; }catch(_){ return ''; } return `<div class="swipe-hint">👉 Arraste uma conta para a direita para <b>pagar</b> · para a esquerda para <b>editar</b></div>`; };
+
 const actions={
   'go':el=>{ui.tab=el.dataset.tab; render(); scrollTo(0,0);},
   'month':el=>{ui.month=addMonths(ui.month,+el.dataset.d); render();},
