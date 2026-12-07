@@ -839,7 +839,7 @@ function billForm(b){
       <div><span>Saldo a pagar</span><b class="num">${money(left*b.amount)}</b></div></div></div>`;
   }
   const body=`${info}<form autocomplete="off">
-    <div class="form"><div class="amount-field"><span data-amountlbl>${b.type==='parcelada'?'Valor da parcela':'Valor mensal'}</span><input name="amount" inputmode="decimal" placeholder="R$ 0,00" value="${moneyInput(b.amount)}"></div></div>
+    <div class="form"><div class="amount-field"><span data-amountlbl>${b.type==='parcelada'?'Valor da parcela':'Valor mensal'}</span><input name="amount" inputmode="numeric" data-money placeholder="R$ 0,00" value="${moneyInput(b.amount)}"></div></div>
     <div class="form">
       <div class="field"><label>Nome</label><input name="name" placeholder="Ex.: Celular, Aluguel" value="${esc(b.name||'')}" maxlength="50"></div>
       <div class="field">${segField('type',[['parcelada','Parcelada'],['fixa','Fixa mensal']],b.type)}</div>
@@ -847,7 +847,7 @@ function billForm(b){
     <div class="form" data-show="parcelada">
       <div class="field"><label>Nº de parcelas</label><input name="installments" type="number" inputmode="numeric" min="1" max="480" value="${b.installments||12}"></div>
       <div class="field"><label>1ª parcela</label><input name="startP" type="month" value="${b.start}"></div>
-      <div class="field"><label>Valor total</label><input name="total" inputmode="decimal" placeholder="opcional" value=""></div>
+      <div class="field"><label>Valor total</label><input name="total" inputmode="numeric" data-money placeholder="opcional" value=""></div>
     </div>
     <p class="hint" data-show="parcelada">Já está pagando? Coloque o mês da 1ª parcela no passado. Se informar o valor total, a parcela é calculada.</p>
     <div class="form" data-show="fixa">
@@ -892,7 +892,7 @@ function expForm(e){
   const isNew=!e;
   e=e||{date:ui.month===thisMonth()?today():ui.month+'-01',category:'alimentacao',method:'Pix',tags:[],amount:0};
   const body=`<form autocomplete="off">
-    <div class="form"><div class="amount-field"><span>Quanto você gastou?</span><input name="amount" inputmode="decimal" placeholder="R$ 0,00" value="${moneyInput(e.amount)}"></div></div>
+    <div class="form"><div class="amount-field"><span>Quanto você gastou?</span><input name="amount" inputmode="numeric" data-money placeholder="R$ 0,00" value="${moneyInput(e.amount)}"></div></div>
     <div class="form">
       <div class="field"><label>Descrição</label><input name="desc" placeholder="Ex.: Almoço" value="${esc(e.desc||'')}" maxlength="60"></div>
       <div class="field"><label>Data</label><input name="date" type="date" value="${e.date}"></div>
@@ -921,7 +921,7 @@ function incForm(i){
   const isNew=!i;
   i=i||{type:'fixa',start:ui.month,month:ui.month,day:5,amount:0};
   const body=`<form autocomplete="off">
-    <div class="form"><div class="amount-field"><span>Valor</span><input name="amount" inputmode="decimal" placeholder="R$ 0,00" value="${moneyInput(i.amount)}"></div></div>
+    <div class="form"><div class="amount-field"><span>Valor</span><input name="amount" inputmode="numeric" data-money placeholder="R$ 0,00" value="${moneyInput(i.amount)}"></div></div>
     <div class="form">
       <div class="field"><label>Descrição</label><input name="name" placeholder="Ex.: Salário" value="${esc(i.name||'')}" maxlength="50"></div>
       <div class="field">${segField('type',[['fixa','Todo mês'],['unica','Única']],i.type)}</div>
@@ -949,7 +949,7 @@ function accForm(a){
   const isNew=!a; a=a||{name:'',color:COLORS[(db.accounts.length+1)%COLORS.length],main:!db.accounts.length};
   const cur=isNew?0:accBalance(a.id);
   const body=`<form autocomplete="off">
-    <div class="form"><div class="amount-field"><span>Quanto você tem nele hoje?</span><input name="balance" inputmode="decimal" placeholder="R$ 0,00" value="${isNew?'':(cur<0?'-':'')+moneyInput(Math.abs(cur))}"></div></div>
+    <div class="form"><div class="amount-field"><span>Quanto você tem nele hoje?</span><input name="balance" inputmode="numeric" data-money placeholder="R$ 0,00" value="${isNew?'':(cur<0?'-':'')+moneyInput(Math.abs(cur))}"></div></div>
     <p class="hint">${isNew?'A partir de agora, todo gasto, conta paga ou receita recebida que você lançar neste banco atualiza o saldo. O que já estava lançado antes não muda o valor.':'Mudar o valor ajusta o saldo para bater com o seu extrato do banco.'}</p>
     <div class="form">
       <div class="field"><label>Nome</label><input name="name" placeholder="Ex.: Nubank, Carteira" value="${esc(a.name)}" maxlength="30"></div>
@@ -1115,7 +1115,7 @@ function renderDebts(){
   <div class="section-title">Plano de quitação</div>
   <div class="card pad">
     <div style="font-size:15px">Quanto você consegue separar por mês?</div>
-    <div class="plan-input"><span>R$</span><input id="planMonthly" inputmode="decimal" placeholder="0,00" value="${moneyInput(plan.monthly)}"></div>
+    <div class="plan-input"><span>R$</span><input id="planMonthly" inputmode="numeric" data-money placeholder="0,00" value="${moneyInput(plan.monthly)}"></div>
     ${sur.surplus>0?`<div class="muted" style="font-size:13px;margin:-4px 0 12px">Sobra estimada: <b class="num">${money(sur.surplus)}</b>/mês (receitas ${money(sur.inc)} − contas ${money(sur.bills)} − média de gastos ${money(sur.avgVar)}). <a data-action="debt-use-surplus" style="color:var(--blue)">Usar este valor</a></div>`:''}
     <div class="seg">${[['menor','Menor primeiro'],['juros','Maior juros'],['prioridade','Prioridade']].map(([k,l])=>`<button class="${(plan.strategy||'menor')===k?'on':''}" data-action="debt-strategy" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="muted" style="font-size:13px;margin-bottom:12px">${{menor:'Bola de neve: quita as menores primeiro e usa o valor liberado na próxima. Dá motivação rápida.',juros:'Avalanche: ataca primeiro a que mais cresce com juros. Economiza mais no total.',prioridade:'Começa pelas de prioridade alta (nome negativado, corte de serviço, cobrança judicial).'}[plan.strategy||'menor']}</div>
@@ -1138,12 +1138,12 @@ function renderDebts(){
 function debtForm(d){
   const isNew=!d; d=d||{status:'mapear',priority:'media',since:addMonths(thisMonth(),-1)};
   const body=`<form autocomplete="off">
-    <div class="form"><div class="amount-field"><span>Valor cobrado hoje (com juros)</span><input name="current" inputmode="decimal" placeholder="R$ 0,00" value="${moneyInput(d.current)}"></div></div>
+    <div class="form"><div class="amount-field"><span>Valor cobrado hoje (com juros)</span><input name="current" inputmode="numeric" data-money placeholder="R$ 0,00" value="${moneyInput(d.current)}"></div></div>
     <div class="form">
       <div class="field"><label>Credor</label><input name="name" placeholder="Ex.: Cartão Bradesco" value="${esc(d.name||'')}" maxlength="50"></div>
-      <div class="field"><label>Valor original</label><input name="original" inputmode="decimal" placeholder="opcional" value="${moneyInput(d.original)}"></div>
-      <div class="field"><label>Proposta</label><input name="offer" inputmode="decimal" placeholder="valor oferecido" value="${moneyInput(d.offer)}"></div>
-      <div class="field"><label>Juros ao mês (%)</label><input name="interest" inputmode="decimal" placeholder="opcional" value="${d.interest?String(d.interest).replace('.',','):''}"></div>
+      <div class="field"><label>Valor original</label><input name="original" inputmode="numeric" data-money placeholder="opcional" value="${moneyInput(d.original)}"></div>
+      <div class="field"><label>Proposta</label><input name="offer" inputmode="numeric" data-money placeholder="valor oferecido" value="${moneyInput(d.offer)}"></div>
+      <div class="field"><label>Juros ao mês (%)</label><input name="interest" inputmode="decimal" data-pct placeholder="opcional" value="${d.interest?String(d.interest).replace('.',','):''}"></div>
       <div class="field"><label>Atrasada desde</label><input name="since" type="month" value="${d.since||''}"></div>
     </div>
     <div class="form"><div class="field col"><label>Prioridade</label>${segField('priority',[['alta','Alta'],['media','Média'],['baixa','Baixa']],d.priority||'media')}</div></div>
@@ -1201,7 +1201,7 @@ function refreshDebtDetails(){ sheets.filter(s=>s.el.dataset.debtDetail).forEach
 
 function logForm(d){
   const body=`<form autocomplete="off"><div class="form"><div class="field"><textarea name="text" placeholder="O que aconteceu? Ex.: Liguei, ofereceram 40% de desconto à vista até dia 20. Protocolo 12345."></textarea></div></div>
-    <div class="form"><div class="field"><label>Nova proposta</label><input name="offer" inputmode="decimal" placeholder="R$ (opcional)"></div></div>
+    <div class="form"><div class="field"><label>Nova proposta</label><input name="offer" inputmode="numeric" data-money placeholder="R$ (opcional)"></div></div>
     <p class="hint">Se informar um valor, ele vira a proposta atual da dívida.</p></form>`;
   openSheet({title:'Registrar contato',body,saveLabel:'Salvar',onMount:sh=>setTimeout(()=>$('textarea',sh).focus(),350),onSave:sh=>{
     const f=$('form',sh), text=f.elements.text.value.trim(), offer=parseMoney(f.elements.offer.value);
@@ -1216,9 +1216,9 @@ function agreementForm(d){
   const val=d.offer||debtBase(d);
   const body=`<form autocomplete="off">
     <div class="form">
-      <div class="field"><label>Entrada</label><input name="entry" inputmode="decimal" placeholder="R$ 0,00 (opcional)"></div>
+      <div class="field"><label>Entrada</label><input name="entry" inputmode="numeric" data-money placeholder="R$ 0,00 (opcional)"></div>
       <div class="field"><label>Nº de parcelas</label><input name="n" type="number" inputmode="numeric" min="1" max="120" value="1"></div>
-      <div class="field"><label>Valor da parcela</label><input name="value" inputmode="decimal" value="${moneyInput(val)}"></div>
+      <div class="field"><label>Valor da parcela</label><input name="value" inputmode="numeric" data-money value="${moneyInput(val)}"></div>
       <div class="field"><label>1ª parcela em</label><input name="first" type="month" value="${addMonths(thisMonth(),1)}"></div>
       <div class="field"><label>Vence todo dia</label><input name="day" type="number" inputmode="numeric" min="1" max="31" value="10"></div>
     </div>
@@ -1246,7 +1246,7 @@ function agreementForm(d){
 
 function payoffForm(d){
   const body=`<form autocomplete="off">
-    <div class="form"><div class="amount-field"><span>Quanto você pagou?</span><input name="amount" inputmode="decimal" value="${moneyInput(debtRemaining(d)||debtTarget(d))}"></div></div>
+    <div class="form"><div class="amount-field"><span>Quanto você pagou?</span><input name="amount" inputmode="numeric" data-money value="${moneyInput(debtRemaining(d)||debtTarget(d))}"></div></div>
     <div class="form"><div class="field"><label>Data</label><input name="date" type="date" value="${today()}"></div></div>
     ${accField('account','Saiu de',mainAcc()?mainAcc().id:'','Não descontar')}</form>
     <p class="hint">Fica registrado como gasto (categoria Empréstimo) e a dívida vai para Quitadas.</p>`;
@@ -1446,10 +1446,14 @@ function togglePaid(id){
 }
 function tagDetailInstant(id){ tagDetail(id); const s=sheets[sheets.length-1]; s.el.style.transition='none'; s.bd.style.transition='none'; s.el.classList.add('show'); s.bd.classList.add('show'); requestAnimationFrame(()=>{s.el.style.transition='';s.bd.style.transition='';}); return s; }
 
-document.addEventListener('focusout',e=>{
-  const el=e.target; if(!el.matches||!el.matches('input[inputmode=decimal]')||el.name==='interest'||!el.value.trim()) return;
-  const v=parseMoney(el.value); el.value=v?(v<0?'-':'')+moneyInput(Math.abs(v)):'';
-});
+/* Máscara de dinheiro: os números entram pela direita, como no app do banco (2 → 0,02 · 2778 → 27,78 · 100000 → 1.000,00) */
+document.addEventListener('input',e=>{
+  const el=e.target; if(!el.matches||!el.matches('input[data-money]')) return;
+  const neg=el.value.includes('-'), digits=el.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,13);
+  el.value=digits?(neg?'-':'')+moneyInput(parseInt(digits,10)/100):'';
+  const end=el.value.length; try{ el.setSelectionRange(end,end); }catch(_){}
+},true);
+document.addEventListener('focusin',e=>{ const el=e.target; if(el.matches&&el.matches('input[data-money]')) setTimeout(()=>{ const end=el.value.length; try{ el.setSelectionRange(end,end); }catch(_){} },0); });
 const actions={
   'go':el=>{ui.tab=el.dataset.tab; render(); scrollTo(0,0);},
   'month':el=>{ui.month=addMonths(ui.month,+el.dataset.d); render();},
