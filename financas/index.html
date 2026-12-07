@@ -756,7 +756,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar todos os dados</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v1.4</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v1.8</p>`;
   deskButton();
 }
 
@@ -1678,7 +1678,8 @@ function loadDemo(){
 
 render();
 initCloud();
-if(!(window.claude&&window.claude.use) && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!(window.claude&&window.claude.use) && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{ r.update().catch(()=>{}); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) r.update().catch(()=>{}); }); }).catch(()=>{});
+if('serviceWorker' in navigator && !(window.claude&&window.claude.use)){ let reloaded=false; const hadCtl=!!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(reloaded||!hadCtl) return; reloaded=true; if(!sheets.length) location.reload(); }); }
 </script>
 </body>
 </html>
