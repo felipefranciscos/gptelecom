@@ -371,7 +371,11 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
 <script>
 'use strict';
 /* ============ Constantes ============ */
-const STORE_KEY = 'financas.v1';
+/* Modo pré-visualização (página com o celular): dados de teste separados, sem nuvem */
+const PREVIEW=/[?&]preview\b/.test(location.search);
+const NS=PREVIEW?'financas-preview':'financas';
+if(PREVIEW){ const r=document.documentElement.style; r.setProperty('--sat','54px'); r.setProperty('--sab','30px'); }
+const STORE_KEY = NS+'.v1';
 const CATS = [
   ['alimentacao','Comida','🍔'],['mercado','Mercado','🛒'],['transporte','Transporte','🚗'],['combustivel','Combustível','⛽'],
   ['moradia','Moradia','🏠'],['casa','Contas casa','💡'],['saude','Saúde','💊'],['educacao','Educação','📚'],
@@ -432,7 +436,7 @@ function hexA(hex,a){const n=parseInt(hex.slice(1),16); return `rgba(${n>>16},${
 
 /* ============ Perfis ============ */
 // Cada perfil tem seus próprios dados. O perfil "main" usa as chaves antigas (compatível com o que já existia).
-const PROF_KEY='financas.profiles', AUTO_KEY='financas.autoProfile', CUR_KEY='financas.cur';
+const PROF_KEY=NS+'.profiles', AUTO_KEY=NS+'.autoProfile', CUR_KEY=NS+'.cur';
 const PF_EMOJI=['','😎','👩','👨','🧑','🌸','⭐','🦋','🐶','🐱','🦊','🌙','💼','🏠'];
 const getAuto=()=>{ try{ return localStorage.getItem(AUTO_KEY); }catch(e){ return null; } };
 function loadProf(){ try{ const p=JSON.parse(localStorage.getItem(PROF_KEY)); if(p&&Array.isArray(p.list)&&p.list.length) return p; }catch(e){} return {list:[{id:'main',name:'',color:'#5E5CE6',emoji:'',pin:null}]}; }
@@ -460,7 +464,7 @@ const ui = { tab:'home', month: thisMonth(), billFilter:'pending', billTag:'', e
 function blank(){ return { version:1, tags:[], bills:[], payments:{}, expenses:[], incomes:[], accounts:[], receipts:{}, debts:[], debtPlan:{monthly:0,strategy:'menor'} }; }
 function load(){ try{ const d=JSON.parse(localStorage.getItem(lsKey())); if(d&&d.version) return Object.assign(blank(),d); }catch(e){} return blank(); }
 /* store.mode: 'local' (só no aparelho) ou 'cloud' (conta Claude, quando aberto como artefato) */
-const store={ mode:'local', loading:!!(window.claude&&window.claude.use), db:null, uid:null, last:{}, chains:{}, pending:0, desktop:null, downloads:null };
+const store={ mode:'local', loading:!PREVIEW&&!!(window.claude&&window.claude.use), db:null, uid:null, last:{}, chains:{}, pending:0, desktop:null, downloads:null };
 function splitDocs(d){
   const out={ core:{version:d.version,tags:d.tags,bills:d.bills,payments:d.payments,incomes:d.incomes,accounts:d.accounts,receipts:d.receipts,debts:d.debts,debtPlan:d.debtPlan} };
   d.expenses.forEach(e=>{ const k='exp-'+e.date.slice(0,7); (out[k]=out[k]||{items:[]}).items.push(e); });
@@ -503,7 +507,7 @@ function fromDocs(){
   return JSON.parse(JSON.stringify(next));
 }
 async function initCloud(){
-  const c=window.claude; if(!c||!c.use){ store.loading=false; return; }
+  const c=window.claude; if(PREVIEW||!c||!c.use){ store.loading=false; return; }
   try{
     const [cdb,user,dl,desk,smp]=await Promise.all(['db','user','downloads','desktop','sample'].map(n=>c.use(n).catch(()=>null)));
     store.downloads=dl; store.desktop=desk; store.sample=smp; if(smp&&(ui.tab==='debts')) render();
@@ -1555,7 +1559,7 @@ document.addEventListener('focusin',e=>{ const el=e.target; if(el.matches&&el.ma
     if(!st||e.pointerId!==st.pid) return; if(!st.on){ st=null; return; }
     swallowUntil=Date.now()+400; const {id,dx,row}=st, go=Math.abs(dx)>=TH;
     if(e.type==='pointercancel'||!go) return reset();
-    try{ localStorage.setItem('financas.swiped','1'); }catch(_){}
+    try{ localStorage.setItem(NS+'.swiped','1'); }catch(_){}
     if(dx>0){ row.classList.remove('swiping'); row.classList.add('snap'); row.style.transform=`translateX(${row.offsetWidth}px)`;
       const s0=st; st=null; setTimeout(()=>{ s0.bg&&s0.bg.remove(); togglePaid(id); },220); }
     else { reset(); const b=db.bills.find(x=>x.id===id); if(b) setTimeout(()=>billForm(b),120); }
@@ -1563,7 +1567,7 @@ document.addEventListener('focusin',e=>{ const el=e.target; if(el.matches&&el.ma
   document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end);
   document.addEventListener('click',e=>{ if(Date.now()<swallowUntil&&e.target.closest&&e.target.closest('.row[data-swipe]')){ e.stopPropagation(); e.preventDefault(); } },true);
 })();
-const swipeHint=()=>{ try{ if(localStorage.getItem('financas.swiped')) return ''; }catch(_){ return ''; } return `<div class="swipe-hint">👉 Arraste uma conta para a direita para <b>pagar</b> · para a esquerda para <b>editar</b></div>`; };
+const swipeHint=()=>{ try{ if(localStorage.getItem(NS+'.swiped')) return ''; }catch(_){ return ''; } return `<div class="swipe-hint">👉 Arraste uma conta para a direita para <b>pagar</b> · para a esquerda para <b>editar</b></div>`; };
 
 /* ============ Perfis: tela "Quem está usando?", senha e gerenciamento ============ */
 async function pinHash(id,pin){
@@ -1901,7 +1905,7 @@ function loadDemo(){
 
 render();
 initCloud();
-if(!(window.claude&&window.claude.use) && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{ r.update().catch(()=>{}); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) r.update().catch(()=>{}); }); }).catch(()=>{});
+if(!PREVIEW && !(window.claude&&window.claude.use) && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{ r.update().catch(()=>{}); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) r.update().catch(()=>{}); }); }).catch(()=>{});
 if('serviceWorker' in navigator && !(window.claude&&window.claude.use)){ let reloaded=false; const hadCtl=!!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(reloaded||!hadCtl) return; reloaded=true; if(!sheets.length) location.reload(); }); }
 </script>
 </body>
