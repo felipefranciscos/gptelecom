@@ -315,6 +315,28 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
 .swipe-bg.armed span{opacity:1;transform:scale(1.08)}
 .swipe-bg span i{font-style:normal;font-size:20px}
 .swipe-hint{text-align:center;font-size:13px;line-height:1.4;color:var(--label2);margin:4px 8px 10px}
+
+/* Perfis */
+.pf-av{display:inline-grid;place-items:center;border-radius:50%;color:#fff;font-weight:700;flex:none;line-height:1}
+.pf-chip{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--label2);padding:0}
+.pscreen{position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;opacity:0;transition:opacity .25s;padding:calc(var(--sat) + 40px) 20px calc(var(--sab) + 30px)}
+.pscreen.show{opacity:1}
+.pwrap{max-width:420px;margin:0 auto;display:flex;flex-direction:column;align-items:center}
+.pwrap>.bot{width:72px;height:72px;margin-bottom:8px}
+.pwrap h1{font-size:26px;font-weight:700;margin:6px 0 26px;text-align:center}
+.pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px 20px;width:100%}
+.pitem{display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px;border-radius:18px;animation:viewIn .4s both}
+.pitem:active{transform:scale(.95)}
+.pitem .pf-av{box-shadow:0 8px 24px rgba(0,0,0,.15)}
+.pitem b{font-size:17px;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pitem span:last-child{font-size:12px;color:var(--label2)}
+.pdots{display:flex;gap:18px;margin-bottom:30px}.pdots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--label2);transition:background .12s}
+.pdots i.on{background:var(--label);border-color:var(--label)}
+.pdots.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+.ppad{display:grid;grid-template-columns:repeat(3,76px);gap:16px 26px}
+.ppad button{width:76px;height:76px;border-radius:50%;background:var(--fill);font-size:30px;font-weight:400}
+.ppad button:active{background:var(--label3)}
+.plink{margin-top:26px;color:var(--blue);font-size:17px}
 </style>
 </head>
 <body>
@@ -408,34 +430,63 @@ function dayLabel(iso){
 }
 function hexA(hex,a){const n=parseInt(hex.slice(1),16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`;}
 
+/* ============ Perfis ============ */
+// Cada perfil tem seus próprios dados. O perfil "main" usa as chaves antigas (compatível com o que já existia).
+const PROF_KEY='financas.profiles', AUTO_KEY='financas.autoProfile', CUR_KEY='financas.cur';
+const PF_EMOJI=['','😎','👩','👨','🧑','🌸','⭐','🦋','🐶','🐱','🦊','🌙','💼','🏠'];
+const getAuto=()=>{ try{ return localStorage.getItem(AUTO_KEY); }catch(e){ return null; } };
+function loadProf(){ try{ const p=JSON.parse(localStorage.getItem(PROF_KEY)); if(p&&Array.isArray(p.list)&&p.list.length) return p; }catch(e){} return {list:[{id:'main',name:'',color:'#5E5CE6',emoji:'',pin:null}]}; }
+let prof=loadProf();
+const pfById=id=>prof.list.find(x=>x.id===id);
+const pfName=p=>p?(p.name||'Meu perfil'):'';
+const pfAvatar=(p,size=40)=>`<span class="pf-av" style="width:${size}px;height:${size}px;font-size:${Math.round(size*(p.emoji?.5:.42))}px;background:${p.color}">${p.emoji?p.emoji:esc(pfName(p).slice(0,1).toUpperCase())}</span>`;
+function initialProfile(){
+  let id=null; try{ id=sessionStorage.getItem(CUR_KEY); }catch(e){}
+  if(id&&pfById(id)) return {id,src:'chosen'};
+  let auto=null; try{ auto=localStorage.getItem(AUTO_KEY); }catch(e){}
+  if(auto&&pfById(auto)&&!pfById(auto).pin) return {id:auto,src:'auto'};
+  if(prof.list.length===1&&!prof.list[0].pin) return {id:prof.list[0].id,src:'default'};
+  return {id:null,src:null};
+}
+let {id:cur,src:curSrc}=initialProfile();
+const lsKey=()=>cur==='main'?STORE_KEY:STORE_KEY+'.'+cur;
+const pk=k=>cur==='main'?k:`p-${cur}-${k}`;
+const unpk=k=>{ if(k==='profiles') return null; if(cur==='main') return k.startsWith('p-')?null:k; const pre=`p-${cur}-`; return k.startsWith(pre)?k.slice(pre.length):null; };
+
 /* ============ Estado ============ */
-let db = load();
+let db = cur?load():blank();
 const ui = { tab:'home', month: thisMonth(), billFilter:'pending', billTag:'', expTag:'' };
 
 function blank(){ return { version:1, tags:[], bills:[], payments:{}, expenses:[], incomes:[], accounts:[], receipts:{}, debts:[], debtPlan:{monthly:0,strategy:'menor'} }; }
-function load(){ try{ const d=JSON.parse(localStorage.getItem(STORE_KEY)); if(d&&d.version) return Object.assign(blank(),d); }catch(e){} return blank(); }
+function load(){ try{ const d=JSON.parse(localStorage.getItem(lsKey())); if(d&&d.version) return Object.assign(blank(),d); }catch(e){} return blank(); }
 /* store.mode: 'local' (só no aparelho) ou 'cloud' (conta Claude, quando aberto como artefato) */
 const store={ mode:'local', loading:!!(window.claude&&window.claude.use), db:null, uid:null, last:{}, chains:{}, pending:0, desktop:null, downloads:null };
 function splitDocs(d){
   const out={ core:{version:d.version,tags:d.tags,bills:d.bills,payments:d.payments,incomes:d.incomes,accounts:d.accounts,receipts:d.receipts,debts:d.debts,debtPlan:d.debtPlan} };
   d.expenses.forEach(e=>{ const k='exp-'+e.date.slice(0,7); (out[k]=out[k]||{items:[]}).items.push(e); });
-  Object.keys(store.last).forEach(k=>{ if(k.startsWith('exp-')&&!out[k]) out[k]={items:[]}; });
+  Object.keys(store.last).forEach(K=>{ const k=unpk(K); if(k&&k.startsWith('exp-')&&!out[k]) out[k]={items:[]}; });
   return out;
 }
 function save(){
-  try{ localStorage.setItem(STORE_KEY, JSON.stringify(db)); }catch(e){}
+  if(!cur) return;
+  try{ localStorage.setItem(lsKey(), JSON.stringify(db)); }catch(e){}
   if(store.mode!=='cloud') return;
   for(const [k,v] of Object.entries(splitDocs(db))){
-    const j=JSON.stringify(v); if(store.last[k]===j) continue; store.last[k]=j; queueWrite(k,v);
+    const K=pk(k), j=JSON.stringify(v); if(store.last[K]===j) continue; store.last[K]=j; queueWrite(K,v);
   }
+}
+function saveProf(){
+  try{ localStorage.setItem(PROF_KEY, JSON.stringify(prof)); }catch(e){}
+  if(store.mode!=='cloud') return; const v={list:prof.list}, j=JSON.stringify(v);
+  if(store.last.profiles!==j){ store.last.profiles=j; queueWrite('profiles',v); }
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function queueWrite(k,v){
   store.pending++; setSync();
-  const ref=store.db.collection('data/users/'+store.uid).doc(k);
+  const ref=store.db.collection('data/users/'+store.uid).doc(k), op=()=>v===null?(ref.delete?ref.delete():ref.set({deleted:true})):ref.set(v);
   store.chains[k]=(store.chains[k]||Promise.resolve())
-    .then(()=>ref.set(v))
-    .catch(async e=>{ if(e&&e.code==='unavailable'){ await sleep(700+Math.random()*900); return ref.set(v); } throw e; })
+    .then(op)
+    .catch(async e=>{ if(e&&e.code==='unavailable'){ await sleep(700+Math.random()*900); return op(); } throw e; })
     .catch(e=>{ store.last[k]=null; toast(e&&e.code==='quota_exceeded'?'Espaço na nuvem cheio':'Não consegui salvar na nuvem'); })
     .finally(()=>{ store.pending--; setSync(); });
 }
@@ -443,6 +494,13 @@ function setSync(){ const el=document.getElementById('sync'); if(el) el.textCont
 function syncText(){
   if(store.mode!=='cloud') return store.loading?'Conectando…':'Dados salvos apenas neste aparelho';
   return store.pending?'Salvando…':'☁️ Sincronizado com sua conta Claude';
+}
+function fromDocs(){
+  const docs={}; Object.entries(store.docs||{}).forEach(([K,v])=>{ const k=unpk(K); if(k) docs[k]=v; });
+  const core=docs.core||{};
+  const next=Object.assign(blank(),{version:core.version||1,tags:core.tags||[],bills:core.bills||[],payments:core.payments||{},incomes:core.incomes||[],accounts:core.accounts||[],receipts:core.receipts||{},debts:core.debts||[],debtPlan:core.debtPlan||{monthly:0,strategy:'menor'},expenses:[]});
+  Object.entries(docs).forEach(([k,v])=>{ if(k.startsWith('exp-')&&Array.isArray(v.items)) next.expenses.push(...v.items); });
+  return JSON.parse(JSON.stringify(next));
 }
 async function initCloud(){
   const c=window.claude; if(!c||!c.use){ store.loading=false; return; }
@@ -455,23 +513,25 @@ async function initCloud(){
     const timer=setTimeout(()=>{ if(store.loading){ store.loading=false; render(); toast('Ainda não consegui carregar seus dados'); } },10000);
     cdb.collection('data/users/'+id).onSnapshot(snap=>{
       if(snap.metadata.hasPendingWrites||store.pending) return;
+      if(snap.empty&&snap.metadata.fromCache) return;
       if(!snap.metadata.fromCache) clearTimeout(timer);
-      const first=store.loading;
-      if(snap.empty){
-        if(snap.metadata.fromCache) return;
-        store.loading=false;
-        // nuvem vazia: envia o que já houver no aparelho
-        if(first&&(db.bills.length||db.expenses.length||db.incomes.length||db.tags.length)){ store.last={}; save(); }
-        render(); return;
+      const first=!store.docs;
+      const docs={}; snap.docs.forEach(d=>{ const v=d.data(); if(v&&!v.deleted) docs[d.id]=v; });
+      store.docs=docs; store.last={}; Object.entries(docs).forEach(([k,v])=>{ store.last[k]=JSON.stringify(v); });
+      // perfis: a nuvem manda; se ainda não existe lá, envia os deste aparelho
+      if(docs.profiles&&Array.isArray(docs.profiles.list)&&docs.profiles.list.length){
+        const pins={}; prof.list.forEach(x=>pins[x.id]=x.pin);
+        prof={list:docs.profiles.list}; try{ localStorage.setItem(PROF_KEY, JSON.stringify(prof)); }catch(e){}
+        if(cur&&!pfById(cur)){ cur=null; curSrc=null; }
+        else if(cur&&curSrc!=='chosen'&&(pfById(cur).pin||(curSrc==='default'&&prof.list.length>1))){ cur=null; curSrc=null; }
+      } else if(!snap.metadata.fromCache&&(prof.list.length>1||prof.list[0].name||prof.list[0].pin)) saveProf();
+      if(cur){
+        const mine=Object.keys(docs).some(k=>unpk(k)!==null);
+        if(!mine&&!snap.metadata.fromCache){ if(first&&(db.bills.length||db.expenses.length||db.incomes.length||db.tags.length)) save(); }
+        else if(mine){ db=fromDocs(); try{ localStorage.setItem(lsKey(), JSON.stringify(db)); }catch(e){} }
       }
-      const docs={}; snap.docs.forEach(d=>{ docs[d.id]=d.data(); });
-      const core=docs.core||{};
-      const next=Object.assign(blank(),{version:core.version||1,tags:core.tags||[],bills:core.bills||[],payments:core.payments||{},incomes:core.incomes||[],accounts:core.accounts||[],receipts:core.receipts||{},debts:core.debts||[],debtPlan:core.debtPlan||{monthly:0,strategy:'menor'},expenses:[]});
-      store.last={};
-      Object.entries(docs).forEach(([k,v])=>{ store.last[k]=JSON.stringify(v); if(k.startsWith('exp-')&&Array.isArray(v.items)) next.expenses.push(...v.items); });
-      db=JSON.parse(JSON.stringify(next));
-      try{ localStorage.setItem(STORE_KEY, JSON.stringify(db)); }catch(e){}
       if(!snap.metadata.fromCache) store.loading=false;
+      if(!cur) showPicker(); else if($('#pscreen')) hidePicker();
       render(); setSync();
     }, err=>{ clearTimeout(timer); store.mode='local'; store.loading=false; render(); toast('Salvando só neste aparelho'); });
   }catch(e){ store.loading=false; render(); }
@@ -557,6 +617,7 @@ function header(title, {plus, month=true, left=''}={}){
 }
 let lastTab=null;
 function render(){
+  if(!cur){ showPicker(); return; }
   cleanTags();
   if(ui.tab!==lastTab){ lastTab=ui.tab; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); clearTimeout(render.t); render.t=setTimeout(()=>view.classList.remove('enter'),700); }
   const fab=$('#botFab'); if(fab){ if(!fab.firstChild) fab.innerHTML=botSVG(); fab.classList.toggle('hide',ui.tab==='home'||store.loading); }
@@ -596,9 +657,9 @@ function renderHome(){
   const tagRows=Object.entries(tt).map(([id,v])=>({id,tag:tagById(id),total:v.bills+v.exps,...v})).filter(r=>r.id==='__none'||r.tag).sort((a,b)=>b.total-a.total);
   const maxTag=Math.max(1,...tagRows.map(r=>r.total));
   const todayExp=db.expenses.filter(e=>e.date===today()).reduce((s,e)=>s+e.amount,0);
-  const hello=(()=>{const h=new Date().getHours(); return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';})();
+  const hello=(()=>{const h=new Date().getHours(); return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';})(), me=pfById(cur);
 
-  view.innerHTML = header('Resumo',{plus:'add-menu',left:hello+' 👋'}) + `
+  view.innerHTML = header('Resumo',{plus:'add-menu',left:`<button class="pf-chip" data-action="${prof.list.length>1?'switch-profile':'profiles'}">${pfAvatar(me,30)}<span>${hello}${me.name?', '+esc(me.name):''} 👋</span></button>`}) + `
   ${db.accounts.length?(()=>{ const tb=totalBalance(), prev=tb+t.incPending-(t.billsTotal-t.billsPaid); return `<div class="hero">
     <div class="cap">Disponível em conta${db.accounts.length>1?' ('+db.accounts.length+' bancos)':''}</div>
     <div class="big num" style="margin-bottom:4px">${money(tb)}</div>
@@ -728,7 +789,10 @@ async function deskButton(){
 function renderMore(){
   const incs=incomesForMonth(ui.month);
   const counts=`${db.bills.length} contas · ${db.expenses.length} despesas · ${db.incomes.length} receitas · ${db.tags.length} tags`;
+  const me=pfById(cur);
   view.innerHTML = header('Mais',{plus:'new-inc'}) + `
+  <div class="card list" style="margin-top:6px"><div class="row" data-action="profiles">${pfAvatar(me,48)}<div class="main"><div class="t" style="font-weight:600">${esc(pfName(me))}</div><div class="s">${prof.list.length>1?prof.list.length+' perfis neste app':'Perfil e senha'}${me.pin?' · 🔒':''}</div></div>${ICON.chev}</div>
+    <div class="row" data-action="switch-profile"><div class="avatar">🔄</div><div class="main"><div class="t" style="color:var(--blue)">Trocar de perfil</div></div></div></div>
   <div class="section-title">Bancos e carteiras ${db.accounts.length?`<span class="num">${money(totalBalance())}</span>`:''}</div>
   ${db.accounts.length?`<div class="card list">${db.accounts.map(a=>{ const v=accBalance(a.id); return `<div class="row" data-action="acc-detail" data-id="${a.id}"><div class="avatar" style="background:${hexA(a.color,.16)};color:${a.color};font-weight:700;font-size:16px">${esc(a.name.slice(0,1).toUpperCase())}</div>
     <div class="main"><div class="t">${esc(a.name)}</div><div class="s">${a.main?'Principal · ':''}Saldo atualizado</div></div><div class="v num ${v<0?'red':''}">${money(v)}</div>${ICON.chev}</div>`; }).join('')}</div>`
@@ -767,8 +831,8 @@ function renderMore(){
   <div id="deskInstall"></div>
 
   <div class="section-title">Zona de perigo</div>
-  <button class="btn danger" data-action="reset">Apagar todos os dados</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v1.9</p>`;
+  <button class="btn danger" data-action="reset">Apagar dados deste perfil</button>
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.0</p>`;
   deskButton();
 }
 
@@ -1501,6 +1565,116 @@ document.addEventListener('focusin',e=>{ const el=e.target; if(el.matches&&el.ma
 })();
 const swipeHint=()=>{ try{ if(localStorage.getItem('financas.swiped')) return ''; }catch(_){ return ''; } return `<div class="swipe-hint">👉 Arraste uma conta para a direita para <b>pagar</b> · para a esquerda para <b>editar</b></div>`; };
 
+/* ============ Perfis: tela "Quem está usando?", senha e gerenciamento ============ */
+async function pinHash(id,pin){
+  const txt='financas:'+id+':'+pin;
+  try{ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+  catch(e){ let h=5381; for(const c of txt) h=((h<<5)+h+c.charCodeAt(0))|0; return 'h'+(h>>>0).toString(16); }
+}
+function enterProfile(id){
+  cur=id; curSrc='chosen'; try{ sessionStorage.setItem(CUR_KEY,id); }catch(e){}
+  db=(store.mode==='cloud'&&store.docs&&Object.keys(store.docs).some(k=>unpk(k)!==null))?fromDocs():load();
+  Object.assign(ui,{tab:'home',month:thisMonth(),billFilter:'pending',billTag:'',expTag:'',chat:[],tipIdx:0,tipTyped:null});
+  while(sheets.length){ const s=sheets.pop(); s.el.remove(); s.bd.remove(); }
+  hidePicker(); lastTab=null; render(); scrollTo(0,0);
+  const p=pfById(id); if(prof.list.length>1) toast('Olá, '+pfName(p)+'!');
+}
+function switchProfile(){ save(); cur=null; curSrc=null; try{ sessionStorage.removeItem(CUR_KEY); }catch(e){} showPicker(); }
+function showPicker(){
+  let el=$('#pscreen'); if(!el){ el=document.createElement('div'); el.id='pscreen'; el.className='pscreen'; document.body.append(el); requestAnimationFrame(()=>el.classList.add('show')); }
+  if(el.dataset.pin) return;
+  el.innerHTML=`<div class="pwrap">${botSVG()}<h1>Quem está usando?</h1>
+    <div class="pgrid">${prof.list.map(p=>`<button class="pitem" data-pf="${p.id}">${pfAvatar(p,84)}<b>${esc(pfName(p))}</b><span>${p.pin?'🔒 Com senha':'&nbsp;'}</span></button>`).join('')}
+    <button class="pitem add" data-pfnew="1"><span class="pf-av" style="width:84px;height:84px;font-size:38px;background:var(--fill);color:var(--label2)">＋</span><b>Novo perfil</b><span>&nbsp;</span></button></div>
+    ${store.loading?'<p class="hint" style="text-align:center">Carregando perfis…</p>':''}</div>`;
+  el.onclick=e=>{ const b=e.target.closest('[data-pf]'); if(b){ const p=pfById(b.dataset.pf); if(p.pin) pinPad(p); else enterProfile(p.id); return; }
+    if(e.target.closest('[data-pfnew]')) profileForm(null,true); };
+}
+function hidePicker(){ const el=$('#pscreen'); if(!el) return; el.classList.remove('show'); setTimeout(()=>el.remove(),300); }
+function pinPad(p,{title,onOk,onBack}={}){
+  const el=$('#pscreen')||(()=>{ const d=document.createElement('div'); d.id='pscreen'; d.className='pscreen show'; document.body.append(d); return d; })();
+  el.dataset.pin='1'; let val='';
+  const keys=['1','2','3','4','5','6','7','8','9','','0','⌫'];
+  el.innerHTML=`<div class="pwrap">${pfAvatar(p,84)}<h1 style="margin-top:12px">${esc(title||pfName(p))}</h1><p class="hint" style="text-align:center;margin:0 0 18px">Digite a senha de 4 números</p>
+    <div class="pdots">${'<i></i>'.repeat(4)}</div>
+    <div class="ppad">${keys.map(k=>k?`<button data-k="${k}">${k}</button>`:'<span></span>').join('')}</div>
+    <button class="plink" data-back="1">Voltar</button></div>`;
+  const dots=$$('.pdots i',el), upd=()=>dots.forEach((d,i)=>d.classList.toggle('on',i<val.length));
+  const back=()=>{ delete el.dataset.pin; if(onBack) onBack(); else showPicker(); };
+  el.onclick=async e=>{
+    if(e.target.closest('[data-back]')) return back();
+    const k=e.target.closest('[data-k]'); if(!k) return; const v=k.dataset.k;
+    if(v==='⌫'){ val=val.slice(0,-1); upd(); return; } if(val.length>=4) return; val+=v; upd();
+    if(val.length===4){
+      if(await pinHash(p.id,val)===p.pin){ delete el.dataset.pin; if(onOk){ onOk(); } else enterProfile(p.id); }
+      else { const box=$('.pdots',el); box.classList.add('shake'); if(navigator.vibrate) navigator.vibrate([30,40,30]); setTimeout(()=>{ box.classList.remove('shake'); val=''; upd(); },450); }
+    }
+  };
+}
+function profileForm(p,fromPicker){
+  const isNew=!p; p=p||{name:'',color:COLORS[prof.list.length%COLORS.length],emoji:'',pin:null};
+  const body=`<form autocomplete="off">
+    <div style="display:flex;justify-content:center;margin:4px 0 14px" id="pfPrev">${pfAvatar(p,72)}</div>
+    <div class="form"><div class="field"><label>Nome</label><input name="name" placeholder="Ex.: Felipe, Ana" value="${esc(p.name)}" maxlength="20"></div></div>
+    <div class="form"><div class="field col"><label>Ícone</label><div class="chips" style="padding:6px 0 2px">${PF_EMOJI.map(e=>`<button type="button" class="chip ${e===(p.emoji||'')?'on':''}" data-pfemoji="${e}">${e||'Letra'}</button>`).join('')}</div><input type="hidden" name="emoji" value="${p.emoji||''}"></div></div>
+    <div class="form"><div class="field col"><label>Cor</label><div class="swatches">${COLORS.map(c=>`<button type="button" data-action="pick-color" data-v="${c}" class="${c===p.color?'on':''}" style="background:${c};color:${c}"></button>`).join('')}</div><input type="hidden" name="color" value="${p.color}"></div></div>
+    <div class="form"><div class="field"><label>${p.pin?'Nova senha':'Senha (opcional)'}</label><input name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 números" autocomplete="new-password"></div>
+      ${p.pin?`<label class="field"><span>Remover senha</span><input type="checkbox" name="nopin" style="width:22px;height:22px"></label>`:''}</div>
+    <p class="hint">Com senha, só quem souber os 4 números entra neste perfil. ${isNew?'O perfil novo começa vazio.':''}</p></form>
+    ${!isNew&&p.id!=='main'?`<button class="btn danger" data-pfdel="${p.id}">Excluir perfil</button>`:''}`;
+  openSheet({title:isNew?'Novo perfil':'Editar perfil',body,saveLabel:isNew?'Criar':'Salvar',
+    onMount:sh=>{
+      const f=$('form',sh), prev=()=>{ $('#pfPrev',sh).innerHTML=pfAvatar({name:f.elements.name.value||'?',color:f.elements.color.value,emoji:f.elements.emoji.value},72); };
+      f.addEventListener('input',prev); sh.addEventListener('click',e=>{ const b=e.target.closest('[data-pfemoji]'); if(b){ $$('[data-pfemoji]',sh).forEach(x=>x.classList.toggle('on',x===b)); f.elements.emoji.value=b.dataset.pfemoji; prev(); }
+        if(e.target.closest('[data-action=pick-color]')) setTimeout(prev,0);
+        const d=e.target.closest('[data-pfdel]'); if(d) deleteProfile(d.dataset.pfdel); });
+      if(isNew) setTimeout(()=>f.elements.name.focus(),350);
+    },
+    onSave:sh=>{
+      const f=$('form',sh), name=f.elements.name.value.trim(), pin=f.elements.pin.value.trim();
+      if(!name){ toast('Informe o nome'); return false; }
+      if(pin&&!/^\d{4}$/.test(pin)){ toast('A senha precisa ter 4 números'); return false; }
+      (async()=>{
+        const id=isNew?uid():p.id, data={name,color:f.elements.color.value,emoji:f.elements.emoji.value};
+        if(pin) data.pin=await pinHash(id,pin); else if(f.elements.nopin&&f.elements.nopin.checked) data.pin=null;
+        if(isNew) prof.list.push({id,pin:null,...data}); else Object.assign(pfById(id),data);
+        saveProf();
+        if(isNew&&fromPicker) showPicker(); else if(isNew) toast('Perfil criado. Toque em Trocar de perfil para entrar nele.'); else toast('Perfil atualizado');
+        if(cur) render(); refreshProfilesSheet();
+      })();
+    }});
+}
+function deleteProfile(id){
+  const p=pfById(id); if(!p||id==='main') return;
+  const doDel=()=>confirmDanger(`Excluir o perfil "${pfName(p)}" e todos os dados dele? Não dá para desfazer.`,'Excluir perfil',()=>{
+    prof.list=prof.list.filter(x=>x.id!==id); saveProf();
+    try{ localStorage.removeItem(STORE_KEY+'.'+id); if(getAuto()===id) localStorage.removeItem(AUTO_KEY); }catch(e){}
+    if(store.mode==='cloud'&&store.docs) Object.keys(store.docs).filter(k=>k.startsWith(`p-${id}-`)).forEach(k=>{ delete store.docs[k]; delete store.last[k]; queueWrite(k,null); });
+    while(sheets.length){ const s=sheets.pop(); s.el.remove(); s.bd.remove(); }
+    if(cur===id) switchProfile(); else { render(); toast('Perfil excluído'); }
+  });
+  if(p.pin&&cur!==id){ while(sheets.length){ const s=sheets.pop(); s.el.remove(); s.bd.remove(); } pinPad(p,{title:'Excluir '+pfName(p),onOk:()=>{ hidePicker(); doDel(); },onBack:()=>hidePicker()}); }
+  else doDel();
+}
+function profilesSheet(){
+  const body=()=>`<div class="card list">${prof.list.map(p=>`<div class="row" data-pfrow="${p.id}">${pfAvatar(p,40)}<div class="main"><div class="t">${esc(pfName(p))}${p.id===cur?' <span class="badge green">Você</span>':''}</div><div class="s">${p.pin?'🔒 Com senha':'Sem senha'}</div></div>${ICON.chev}</div>`).join('')}</div>
+    <button class="btn" style="margin-top:12px" data-pfadd="1">＋ Novo perfil</button>
+    <div class="section-title">Ao abrir o app neste aparelho</div>
+    <div class="seg" style="margin:0"><button data-pfauto="" class="${!getAuto()?'on':''}">Perguntar quem é</button><button data-pfauto="${cur}" class="${getAuto()===cur?'on':''}">Entrar como ${esc(pfName(pfById(cur)))}</button></div>
+    <p class="hint" style="margin:14px 4px 0">Cada perfil tem suas próprias contas, gastos, bancos e dívidas. Ninguém vê os dados do outro dentro do app. Para proteger o seu perfil, coloque uma senha.</p>`;
+  const sh=openSheet({title:'Perfis',body:'<div id="pfBody"></div>',cancelLabel:'Fechar'}).el; sh.dataset.profiles='1';
+  const draw=()=>{ $('#pfBody',sh).innerHTML=body(); }; sh.redraw=draw; draw();
+  sh.addEventListener('click',e=>{
+    const r=e.target.closest('[data-pfrow]'); if(r){ const p=pfById(r.dataset.pfrow);
+      if(p.id===cur) return profileForm(p);
+      return actionSheet(pfName(p),[{label:'Entrar neste perfil',fn:()=>{ if(p.pin) { while(sheets.length){ const s=sheets.pop(); s.el.remove(); s.bd.remove(); } save(); pinPad(p,{onBack:()=>hidePicker()}); } else { save(); enterProfile(p.id); } }},{label:'Excluir perfil',danger:true,fn:()=>deleteProfile(p.id)}]); }
+    if(e.target.closest('[data-pfadd]')) return profileForm(null);
+    const a=e.target.closest('[data-pfauto]'); if(a){ const v=a.dataset.pfauto; if(v&&pfById(v).pin){ toast('Com senha, o app sempre pede a senha ao abrir'); }
+      try{ v?localStorage.setItem(AUTO_KEY,v):localStorage.removeItem(AUTO_KEY); }catch(_){} draw(); }
+  });
+}
+function refreshProfilesSheet(){ sheets.forEach(s=>{ if(s.el.dataset.profiles&&s.el.redraw) s.el.redraw(); }); }
+
 const actions={
   'go':el=>{ui.tab=el.dataset.tab; render(); scrollTo(0,0);},
   'month':el=>{ui.month=addMonths(ui.month,+el.dataset.d); render();},
@@ -1558,7 +1732,9 @@ const actions={
     db.expenses.forEach(e=>{ if(e.account===id) e.account=null; }); [...Object.values(db.payments),...Object.values(db.receipts)].forEach(p=>{ if(p.account===id) p.account=null; });
     db.bills.forEach(b=>{ if(b.account===id) b.account=null; }); db.incomes.forEach(i=>{ if(i.account===id) i.account=null; });
     save(); while(sheets.length) closeSheet(sheets[sheets.length-1]); render(); toast('Banco excluído'); }),
-  'reset':()=>confirmDanger('Isso apaga TODOS os dados deste aparelho. Faça um backup antes.','Apagar tudo',()=>{ db=blank(); save(); render(); toast('Dados apagados'); }),
+  'reset':()=>confirmDanger('Isso apaga TODOS os dados deste perfil. Faça um backup antes.','Apagar tudo',()=>{ db=blank(); save(); render(); toast('Dados apagados'); }),
+  'switch-profile':()=>switchProfile(),
+  'profiles':()=>profilesSheet(),
   'load-demo':()=>{ loadDemo(); render(); toast('Exemplo carregado'); },
 };
 document.addEventListener('click',e=>{
@@ -1569,7 +1745,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.matches('[data-newtag]')){ e.preventDefault(); actions['add-inline-tag'](e.target.nextElementSibling); } });
 
 async function exportData(){
-  const json=JSON.stringify(db,null,2); const name=`financas-backup-${today()}.json`;
+  const json=JSON.stringify(db,null,2); const name=`financas-backup-${(pfById(cur)&&pfById(cur).name||'perfil').toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${today()}.json`;
   if(store.downloads){ try{ await store.downloads.save({filename:name,data:json}); toast('Backup salvo'); }catch(e){ toast('Backup não salvo'); } return; }
   const file=new File([json],name,{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:'Backup Minhas Finanças'}); return; }catch(e){ if(e.name==='AbortError') return; } }
