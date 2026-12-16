@@ -836,7 +836,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar dados deste perfil</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.0</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.1</p>`;
   deskButton();
 }
 
@@ -963,7 +963,7 @@ function billForm(b){
         end:type==='fixa'&&g('end')?g('end'):null, category:g('category'), tags:getTags(sh), notes:g('notes').trim(), account:g('account')||null};
       if(isNew){ db.bills.push({id:uid(),created:Date.now(),...data}); toast('Conta adicionada'); }
       else Object.assign(db.bills.find(x=>x.id===b.id),data), toast('Conta atualizada');
-      save(); render();
+      save(); render(); refreshDebtDetails();
     }});
 }
 
@@ -1256,7 +1256,8 @@ function debtDetail(id){
     <div class="pipeline">${Object.entries(DEBT_ST).map(([k,[l,c]])=>`<button class="${st===k?'on':''}" style="${st===k?`background:${c}`:''}" data-action="debt-status" data-id="${id}" data-v="${k}">${l}</button>`).join('')}</div>
     ${ag?`<div class="section-title">Acordo</div><div class="card"><div class="stat-grid">
       <div><span>Total do acordo</span><b class="num">${money(ag.total)}</b></div><div><span>Parcelas pagas</span><b class="num">${ag.paidN} de ${ag.n}</b></div>
-      <div><span>${d.agreement.entry?'Entrada':'Parcela'}</span><b class="num">${d.agreement.entry?money(d.agreement.entry)+(ag.entryPaid?' ✓':''):money(d.agreement.value)}</b></div><div><span>Termina em</span><b>${ag.end?monthShort(ag.end):'—'}</b></div></div></div>
+      <div><span>${d.agreement.entry?'Entrada':'Parcela'}</span><b class="num">${d.agreement.entry?money(d.agreement.entry)+(ag.entryPaid?' ✓':''):money(d.agreement.value)}</b></div><div><span>${ag.bill?'De '+monthShort(ag.bill.start)+' a':'Termina em'}</span><b>${ag.end?monthShort(ag.end):'—'}</b></div></div></div>
+      ${ag.bill&&mIndex(ag.bill.start)-mIndex(thisMonth())>2?`<div class="card pad red" style="margin-top:8px;font-size:15px">⚠️ A 1ª parcela está marcada para <b>${monthLabel(ag.bill.start).toLowerCase()}</b>, por isso ainda não aparece em Contas. <button class="btn" style="margin-top:8px" data-action="edit-bill" data-id="${ag.bill.id}">Corrigir data da 1ª parcela</button></div>`:''}
       <p class="hint" style="margin:8px 0 0">As parcelas estão em <b>Contas</b>. Marque como paga lá que o saldo do banco e esta dívida se atualizam.</p>`:''}
     <div class="section-title">Detalhes</div>
     <div class="card list plain">
@@ -1292,6 +1293,8 @@ function logForm(d){
   }});
 }
 
+// 1ª parcela: este mês se o dia ainda não passou, senão o próximo
+const firstDue=day=>new Date().getDate()<=day?thisMonth():addMonths(thisMonth(),1);
 function agreementForm(d){
   const val=d.offer||debtBase(d);
   const body=`<form autocomplete="off">
@@ -1299,19 +1302,24 @@ function agreementForm(d){
       <div class="field"><label>Entrada</label><input name="entry" inputmode="numeric" data-money placeholder="R$ 0,00 (opcional)"></div>
       <div class="field"><label>Nº de parcelas</label><input name="n" type="number" inputmode="numeric" min="1" max="120" value="1"></div>
       <div class="field"><label>Valor da parcela</label><input name="value" inputmode="numeric" data-money value="${moneyInput(val)}"></div>
-      <div class="field"><label>1ª parcela em</label><input name="first" type="month" value="${addMonths(thisMonth(),1)}"></div>
       <div class="field"><label>Vence todo dia</label><input name="day" type="number" inputmode="numeric" min="1" max="31" value="10"></div>
+      <div class="field"><label>1ª parcela em</label><input name="first" type="month" value="${firstDue(10)}"></div>
     </div>
     ${accField('account','Pagar com',mainAcc()?mainAcc().id:'')}
     <div class="card pad" id="agSum" style="font-size:15px"></div>
     <p class="hint" style="margin-top:8px">As parcelas (e a entrada, se houver) entram em <b>Contas</b> automaticamente, com a tag do credor.</p></form>`;
   openSheet({title:'Fechar acordo',body,saveLabel:'Salvar',
-    onMount:sh=>{ const f=$('form',sh); const upd=()=>{ const e=parseMoney(f.elements.entry.value), n=parseInt(f.elements.n.value)||0, v=parseMoney(f.elements.value.value), tot=e+n*v, base=debtBase(d);
-      const sur=monthlySurplus().surplus;
-      $('#agSum',sh).innerHTML=`Total do acordo: <b class="num">${money(tot)}</b>${base>tot?` · <span class="green">economia de ${money(base-tot)} (${Math.round((1-tot/base)*100)}%)</span>`:''}${sur>0&&v>sur?`<div class="red" style="margin-top:6px">⚠️ A parcela passa da sua sobra estimada (${money(sur)}/mês).</div>`:''}`; };
-      ['entry','n','value'].forEach(k=>f.elements[k].addEventListener('input',upd)); upd(); },
+    onMount:sh=>{ const f=$('form',sh); let monthTouched=false;
+      f.elements.first.addEventListener('input',()=>{monthTouched=true;});
+      f.elements.day.addEventListener('input',()=>{ const dd=parseInt(f.elements.day.value); if(!monthTouched&&dd>=1&&dd<=31) f.elements.first.value=firstDue(dd); });
+      const upd=()=>{ const e=parseMoney(f.elements.entry.value), n=parseInt(f.elements.n.value)||0, v=parseMoney(f.elements.value.value), tot=e+n*v, base=debtBase(d);
+      const sur=monthlySurplus().surplus, fm=f.elements.first.value, dd=Math.min(31,Math.max(1,parseInt(f.elements.day.value)||10)), ahead=fm?mIndex(fm)-mIndex(thisMonth()):0;
+      const when=fm?`<div style="margin-bottom:6px">1ª parcela: <b>${dd} de ${monthLabel(fm).toLowerCase()}</b>${n>1?` · última: <b>${monthLabel(addMonths(fm,n-1)).toLowerCase()}</b>`:''}</div>`:'';
+      const warn=fm&&(ahead<0||ahead>2)?`<div class="red" style="margin-bottom:6px">⚠️ A 1ª parcela ficou ${ahead<0?'num mês que já passou':`para daqui a ${ahead} meses`}. Confira o mês e o ano.</div>`:'';
+      $('#agSum',sh).innerHTML=`${warn}${when}Total do acordo: <b class="num">${money(tot)}</b>${base>tot?` · <span class="green">economia de ${money(base-tot)} (${Math.round((1-tot/base)*100)}%)</span>`:''}${sur>0&&v>sur?`<div class="red" style="margin-top:6px">⚠️ A parcela passa da sua sobra estimada (${money(sur)}/mês).</div>`:''}`; };
+      ['entry','n','value','first','day'].forEach(k=>{ f.elements[k].addEventListener('input',upd); f.elements[k].addEventListener('change',upd); }); upd(); },
     onSave:sh=>{
-      const f=$('form',sh), g=k=>f.elements[k].value; const entry=parseMoney(g('entry')), n=Math.max(1,parseInt(g('n'))||1), value=parseMoney(g('value')), first=g('first')||addMonths(thisMonth(),1), day=Math.min(31,Math.max(1,parseInt(g('day'))||10));
+      const f=$('form',sh), g=k=>f.elements[k].value; const entry=parseMoney(g('entry')), n=Math.max(1,parseInt(g('n'))||1), value=parseMoney(g('value')), day0=parseInt(g('day'))||10, first=g('first')||firstDue(day0), day=Math.min(31,Math.max(1,parseInt(g('day'))||10));
       if(!value){ toast('Informe o valor da parcela'); return false; }
       const x=debtById(d.id), tag=createTag(x.name), acc=g('account')||null;
       const bill={id:uid(),created:Date.now(),name:'Acordo '+x.name,amount:value,type:'parcelada',installments:n,start:first,end:null,dueDay:day,category:'emprestimo',tags:[tag.id],notes:'Acordo da dívida com '+x.name,account:acc};
@@ -1320,7 +1328,7 @@ function agreementForm(d){
       if(entry){ const eb={id:uid(),created:Date.now(),name:'Entrada acordo '+x.name,amount:entry,type:'parcelada',installments:1,start:thisMonth(),end:null,dueDay:new Date().getDate(),category:'emprestimo',tags:[tag.id],notes:'',account:acc}; db.bills.push(eb); entryBillId=eb.id; }
       x.agreement={entry,installments:n,value,firstMonth:first,dueDay:day,billId:bill.id,entryBillId}; x.status='acordo';
       (x.history=x.history||[]).push({date:today(),text:`Acordo fechado: ${entry?'entrada de '+money(entry)+' + ':''}${n}x de ${money(value)} (total ${money(entry+n*value)})`});
-      save(); render(); refreshDebtDetails(); toast('Acordo registrado · parcelas em Contas');
+      save(); render(); refreshDebtDetails(); toast('Acordo registrado · 1ª parcela em '+monthShort(first));
     }});
 }
 

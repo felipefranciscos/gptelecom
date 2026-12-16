@@ -204,6 +204,19 @@ const SCEN=[
     await step('Senha errada (1111): não entra',async()=>{ for(const k of '1111') await tap(`#pscreen [data-k="${k}"]`); await sleep(700); expect(!!q('#pscreen .ppad'),'entrou com senha errada'); });
     await step('Senha certa (1234): entra nas finanças do Felipe',async()=>{ for(const k of '1234') await tap(`#pscreen [data-k="${k}"]`); await sleep(900); expect(!q('#pscreen'),'não entrou'); });
   }},
+  {id:'acordo',name:'Acordo vira conta',desc:'1ª parcela no mês certo',run:async()=>{
+    await step('Abrindo o app com dados de exemplo',()=>fresh());
+    await step('Indo para Dívidas',async()=>{ await tap(byText('Dívidas','#tabbar button')); await waitFor('#view [data-action=new-debt]'); });
+    const nome='Banco Teste';
+    await step('Cadastrando a dívida "Banco Teste" (R$ 14.000,00)',async()=>{ await tap('#view [data-action=new-debt]'); await typeInto('.sheet.show [name=name]',nome); await typeInto('.sheet.show [name=current]','1400000'); await tap(qa('.sheet.show .save').pop()); await sleep(600); });
+    await step('Abrindo a dívida',async()=>{ await tap(await waitFor(()=>byText(nome,'#view [data-action=debt-detail]'))); await waitFor('.sheet.show [data-action=debt-agree]'); });
+    await step('Tocando em "Fechar acordo"',async()=>{ await tap('.sheet.show [data-action=debt-agree]'); await waitFor('.sheet.show [name=first]'); await sleep(300); });
+    const W0=W(), hoje=new Date(), dia=String(hoje.getDate()), mes=hoje.getFullYear()+'-'+String(hoje.getMonth()+1).padStart(2,'0');
+    await step(`Vence todo dia ${dia}: a 1ª parcela já cai neste mês`,async()=>{ await typeInto('.sheet.show [name=day]',dia); await typeInto('.sheet.show [name=n]','12'); await typeInto('.sheet.show [name=value]','17676'); expect(q('.sheet.show [name=first]').value===mes,'mês ficou '+q('.sheet.show [name=first]').value); await sleep(600); });
+    await step('Se o mês ficar no ano que vem, o app avisa',async()=>{ const f=q('.sheet.show [name=first]'); f.value=(hoje.getFullYear()+1)+'-'+String(hoje.getMonth()+1).padStart(2,'0'); f.dispatchEvent(new W0.Event('input',{bubbles:true})); await sleep(900); expect(/Confira o mês e o ano/.test(q('.sheet.show #agSum').textContent),'sem aviso'); });
+    await step('Voltando para este mês e salvando',async()=>{ const f=q('.sheet.show [name=first]'); f.value=mes; f.dispatchEvent(new W0.Event('input',{bubbles:true})); await sleep(700); expect(!/Confira/.test(q('.sheet.show #agSum').textContent),'aviso continua'); await tap(qa('.sheet.show .save').pop()); await sleep(600); expect(/1ª parcela em/.test(toastText()),'não salvou'); });
+    await step('A parcela do acordo aparece em Contas deste mês',async()=>{ await closeSheets(); await tap(byText('Contas','#tabbar button')); const r=await waitFor(()=>byText('Acordo '+nome,'#view .row')); r.scrollIntoView({block:'center'}); await sleep(1200); });
+  }},
 ];
 
 function renderScen(){
