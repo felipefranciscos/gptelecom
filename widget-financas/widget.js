@@ -2,8 +2,7 @@
 const APP = "https://claude.ai/artifact/GP9xmkVQtGtamuERJdTqEK";
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
 const P = (light, dark) => ({ light, dark });
-// Verde PicPay (#11C76F): fundo no modo claro, destaque no modo escuro.
-const GROUND = P("#11C76F", "#072A18"), WELL = P("#0FB664", "#0B3A22"), INK = P("#04220F", "#FFFFFF"), SOFT = P("#04220FC2", "#FFFFFFB8"), LIT = P("#04220F", "#11C76F"), DEEP = P("#FFFFFF", "#04220F"), LATE = P("#7A1206", "#FFB4A8");
+const GROUND = P("#0E5E3A", "#08341F"), WELL = P("#0A4329", "#0C4A2D"), INK = "#FFFFFF", SOFT = "#FFFFFFB8", LIT = "#7CE0A3", DEEP = "#08341F", LATE = "#FFB4A8";
 const LEFT = { maxWidth: "infinity", frameAlign: "leading" }, MINE = { monospacedDigit: true, privacy: true };
 const DAY = 86400000;
 const dayAt = (year, month, day) => Date.UTC(year, month - 1, day) / DAY;
