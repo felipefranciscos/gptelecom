@@ -184,6 +184,10 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
 .swatches{display:flex;flex-wrap:wrap;gap:12px}
 .swatches button{width:36px;height:36px;border-radius:50%}
 .swatches button.on{box-shadow:0 0 0 3px var(--card),0 0 0 5px currentColor}
+.pot-acts .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 4px;font-size:15px;line-height:1.2}
+.pot-acts .btn span{font-size:20px}
+#invest{scroll-margin-top:120px}
+.swatches.emo button{width:44px;height:44px;display:grid;place-items:center;color:var(--blue)}
 .btn{display:block;width:100%;padding:14px;border-radius:12px;background:var(--card);color:var(--blue);font-size:17px;text-align:center}
 .btn.primary{background:var(--blue);color:#fff;font-weight:600}
 .btn.danger{color:var(--red)}
@@ -461,12 +465,13 @@ const unpk=k=>{ if(k==='profiles') return null; if(cur==='main') return k.starts
 let db = cur?load():blank();
 const ui = { tab:'home', month: thisMonth(), billFilter:'pending', billTag:'', expTag:'' };
 
-function blank(){ return { version:1, tags:[], bills:[], payments:{}, expenses:[], incomes:[], accounts:[], receipts:{}, debts:[], debtPlan:{monthly:0,strategy:'menor'} }; }
+function blank(){ return { version:1, tags:[], bills:[], payments:{}, expenses:[], incomes:[], accounts:[], receipts:{}, debts:[], debtPlan:{monthly:0,strategy:'menor'}, invest:{pots:[],moves:[]} }; }
 function load(){ try{ const d=JSON.parse(localStorage.getItem(lsKey())); if(d&&d.version) return Object.assign(blank(),d); }catch(e){} return blank(); }
 /* store.mode: 'local' (só no aparelho) ou 'cloud' (conta Claude, quando aberto como artefato) */
 const store={ mode:'local', loading:!PREVIEW&&!!(window.claude&&window.claude.use), db:null, uid:null, last:{}, chains:{}, pending:0, desktop:null, downloads:null };
 function splitDocs(d){
   const out={ core:{version:d.version,tags:d.tags,bills:d.bills,payments:d.payments,incomes:d.incomes,accounts:d.accounts,receipts:d.receipts,debts:d.debts,debtPlan:d.debtPlan} };
+  out.invest={pots:(d.invest&&d.invest.pots)||[],moves:(d.invest&&d.invest.moves)||[]};
   d.expenses.forEach(e=>{ const k='exp-'+e.date.slice(0,7); (out[k]=out[k]||{items:[]}).items.push(e); });
   Object.keys(store.last).forEach(K=>{ const k=unpk(K); if(k&&k.startsWith('exp-')&&!out[k]) out[k]={items:[]}; });
   return out;
@@ -503,6 +508,7 @@ function fromDocs(){
   const docs={}; Object.entries(store.docs||{}).forEach(([K,v])=>{ const k=unpk(K); if(k) docs[k]=v; });
   const core=docs.core||{};
   const next=Object.assign(blank(),{version:core.version||1,tags:core.tags||[],bills:core.bills||[],payments:core.payments||{},incomes:core.incomes||[],accounts:core.accounts||[],receipts:core.receipts||{},debts:core.debts||[],debtPlan:core.debtPlan||{monthly:0,strategy:'menor'},expenses:[]});
+  if(docs.invest) next.invest={pots:docs.invest.pots||[],moves:docs.invest.moves||[]};
   Object.entries(docs).forEach(([k,v])=>{ if(k.startsWith('exp-')&&Array.isArray(v.items)) next.expenses.push(...v.items); });
   return JSON.parse(JSON.stringify(next));
 }
@@ -555,11 +561,19 @@ function accMovements(id){
   const mv=[];
   db.expenses.forEach(e=>{ if(e.account===id){ const c=CAT[e.category]||CAT.outros; mv.push({date:e.date,amount:-e.amount,label:e.desc||c.name,icon:c.emoji,ord:e.created||0}); } });
   Object.entries(db.payments).forEach(([k,p])=>{ const d=String(p.at||'').slice(0,10); if(p.account===id){ const [bid,ym]=k.split('|'); const b=db.bills.find(x=>x.id===bid); mv.push({date:d,amount:-p.amount,label:(b?b.name:'Conta')+' · '+monthShort(ym),icon:'📅',ord:0}); } });
+  ((db.invest&&db.invest.moves)||[]).forEach(m=>{ if(m.account===id&&m.kind!=='rendimento'){ const p=potById(m.pot); mv.push({date:m.date,amount:m.kind==='resgate'?m.amount:-m.amount,label:(m.kind==='resgate'?'Resgate de ':'Guardado em ')+(p?p.name:'investimento'),icon:m.kind==='resgate'?'↩️':'🐷',ord:m.created||0}); } });
   Object.entries(db.receipts).forEach(([k,r])=>{ const d=String(r.at||'').slice(0,10); if(r.account===id){ const [iid,ym]=k.split('|'); const i=db.incomes.find(x=>x.id===iid); mv.push({date:d,amount:r.amount,label:(i?i.name:'Receita')+' · '+monthShort(ym),icon:'💵',ord:0}); } });
   return mv.sort((x,y)=>y.date.localeCompare(x.date)||y.ord-x.ord);
 }
 const accBalance = id=>{ const a=accById(id); return a?Math.round(((a.initial||0)+accMovements(id).reduce((s,m)=>s+m.amount,0))*100)/100:0; };
 const totalBalance = ()=>db.accounts.reduce((s,a)=>s+accBalance(a.id),0);
+/* ============ Investimentos (caixinhas) ============ */
+const INV=()=>(db.invest=db.invest||{pots:[],moves:[]});
+const potById = id=>INV().pots.find(p=>p.id===id);
+const potMoves = id=>INV().moves.filter(m=>m.pot===id).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
+const potBalance = id=>{ const p=potById(id); return p?r2((p.initial||0)+INV().moves.filter(m=>m.pot===id).reduce((s,m)=>s+(m.kind==='resgate'?-m.amount:m.amount),0)):0; };
+const investTotal = ()=>r2(INV().pots.reduce((s,p)=>s+potBalance(p.id),0));
+const POT_EMOJI=['🐷','💰','📈','🛟','✈️','🏠','🎓','🚗','🎁','💍'];
 function toastBal(id,prefix){ const a=accById(id); toast(a?`${prefix} · ${a.name}: ${money(accBalance(id))}`:prefix); }
 function accField(name,label,value,noneLabel){
   if(!db.accounts.length) return `<input type="hidden" name="${name}" value="">`;
@@ -677,6 +691,7 @@ function renderHome(){
     </div>
   </div>
   ${db.accounts.length?accStrip():(!isEmpty&&!store.loading?`<button class="card pad" style="display:flex;gap:12px;align-items:center;width:100%;margin-top:12px;text-align:left" data-action="new-acc"><div class="avatar">🏦</div><div style="flex:1"><b style="font-size:16px">Adicione seu banco</b><div class="muted" style="font-size:13px">Para ver quanto você tem em conta, atualizado a cada gasto e pagamento.</div></div>${ICON.chev}</button>`:'')}
+  ${INV().pots.length?investCard():''}
   ${store.loading?'':advisorCard()}
   <div class="tiles">
     <button class="tile" data-action="quick-exp"><div class="ic" style="background:${hexA('#FF9500',.15)}">💸</div><span>Gasto hoje</span><b class="num">${money(todayExp)}</b></button>
@@ -714,6 +729,17 @@ function incRow(i,icon){
       <div class="s">${i.type==='unica'?'Única':'Todo mês'}${i.day?' · dia '+i.day:''} ${r?`<span class="badge green">Recebida${a?' · '+esc(a.name):''}</span>`:''}</div></div>
     <div class="v num green" data-action="edit-inc" data-id="${i.id}">${money(r?r.amount:i.amount)}</div></div>`;
 }
+function investCard(){
+  const tot=investTotal(), m=thisMonth(), mes=INV().moves.filter(x=>x.date.startsWith(m)).reduce((s,x)=>s+(x.kind==='resgate'?-x.amount:x.amount),0);
+  return `<button class="card pad invest-card" data-action="go" data-tab="more" data-scroll="invest" style="display:flex;gap:12px;align-items:center;width:100%;margin-top:12px;text-align:left">
+    <div class="avatar" style="background:${hexA('#34C759',.15)}">🐷</div>
+    <div style="flex:1"><div class="muted" style="font-size:13px">Investido e guardado</div><b class="num" style="font-size:20px">${money(tot)}</b>
+    <div class="muted" style="font-size:13px">${INV().pots.length} caixinha${INV().pots.length>1?'s':''}${mes?` · ${mes>0?'+':'−'}${money(Math.abs(mes))} em ${monthShort(m)}`:''}</div></div>${ICON.chev}</button>`;
+}
+function potRow(p){ const v=potBalance(p.id), pct=p.goal?Math.min(100,Math.round(v/p.goal*100)):0;
+  return `<div class="row" data-action="pot-detail" data-id="${p.id}"><div class="avatar" style="background:${hexA(p.color,.16)}">${p.emoji||'🐷'}</div>
+    <div class="main"><div class="t">${esc(p.name)}</div><div class="s">${p.goal?`${pct}% da meta de ${money(p.goal)}`:'Sem meta'}</div>${p.goal?`<div class="bar"><i style="width:${pct}%;background:${p.color}"></i></div>`:''}</div>
+    <div class="v num">${money(v)}</div>${ICON.chev}</div>`; }
 function accStrip(){
   return `<div class="chips" style="margin-top:12px;padding-bottom:4px">${db.accounts.map(a=>{ const v=accBalance(a.id); return `<button class="tile" style="flex:none;min-width:150px" data-action="acc-detail" data-id="${a.id}">
     <div class="ic" style="background:${hexA(a.color,.16)};color:${a.color};font-weight:700">${esc(a.name.slice(0,1).toUpperCase())}</div><span>${esc(a.name)}</span><b class="num ${v<0?'red':''}">${money(v)}</b></button>`; }).join('')}
@@ -803,6 +829,11 @@ function renderMore(){
   :`<div class="card"><div class="empty" style="padding:22px">Cadastre o banco onde você recebe para acompanhar o saldo.</div></div>`}
   <button class="btn" style="margin-top:10px" data-action="new-acc">＋ Adicionar banco ou carteira</button>
 
+  <div class="section-title" id="invest">Investimentos e reservas ${INV().pots.length?`<span class="num">${money(investTotal())}</span>`:''}</div>
+  ${INV().pots.length?`<div class="card list">${INV().pots.map(potRow).join('')}</div>`
+  :`<div class="card"><div class="empty" style="padding:22px">Crie uma caixinha para o dinheiro que você guarda (cofrinho, poupança, CDB, reserva de emergência). Guardar tira do banco, mas <b>não conta como gasto</b>.</div></div>`}
+  <button class="btn" style="margin-top:10px" data-action="new-pot">＋ Nova caixinha</button>
+
   <div class="section-title">Receitas do mês <span class="num">${money(incs.reduce((s,i)=>s+i.amount,0))}</span></div>
   ${incs.length?`<div class="card list">${incs.map(i=>incRow(i,true)).join('')}</div>`
   :`<div class="card"><div class="empty">Nenhuma receita neste mês.</div></div>`}
@@ -836,7 +867,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar dados deste perfil</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.1</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.2</p>`;
   deskButton();
 }
 
@@ -1066,6 +1097,77 @@ function accDetail(id){
   const s=openSheet({title:a.name,body,cancelLabel:'Fechar'}); s.el.dataset.accDetail=id;
 }
 function refreshAccDetails(){ sheets.filter(s=>s.el.dataset.accDetail).forEach(s=>{ const id=s.el.dataset.accDetail; closeSheet(s); if(accById(id)) setTimeout(()=>accDetail(id),10); }); }
+
+/* --- Investimentos --- */
+function potForm(p){
+  const isNew=!p; p=p||{name:'',emoji:'🐷',color:'#34C759',goal:0};
+  const curBal=isNew?0:potBalance(p.id);
+  const body=`<form autocomplete="off">
+    <div class="form"><div class="amount-field"><span>${isNew?'Quanto já tem guardado nela?':'Saldo de hoje'}</span><input name="balance" inputmode="numeric" data-money placeholder="R$ 0,00" value="${isNew?'':moneyInput(curBal)}"></div></div>
+    <p class="hint">${isNew?'O valor que já estava guardado não sai do banco. Daqui para frente, use <b>Guardar</b> e <b>Resgatar</b>.':'Mudar o valor ajusta o saldo para bater com o app do banco.'}</p>
+    <div class="form">
+      <div class="field"><label>Nome</label><input name="name" placeholder="Ex.: Cofrinho Itaú, Reserva" value="${esc(p.name)}" maxlength="30"></div>
+      <div class="field"><label>Meta</label><input name="goal" inputmode="numeric" data-money placeholder="R$ (opcional)" value="${p.goal?moneyInput(p.goal):''}"></div>
+    </div>
+    <div class="form"><div class="field col"><label>Ícone</label><div class="swatches emo">${POT_EMOJI.map(e=>`<button type="button" data-action="pick-cat" data-v="${e}" class="${e===p.emoji?'on':''}" style="font-size:22px;background:var(--fill)">${e}</button>`).join('')}</div><input type="hidden" name="emoji" value="${p.emoji}"></div></div>
+    <div class="form"><div class="field col"><label>Cor</label><div class="swatches">${COLORS.map(c=>`<button type="button" data-action="pick-color" data-v="${c}" class="${c===p.color?'on':''}" style="background:${c};color:${c}"></button>`).join('')}</div><input type="hidden" name="color" value="${p.color}"></div></div>
+    </form>${!isNew?`<button class="btn danger" data-action="del-pot" data-id="${p.id}">Excluir caixinha</button>`:''}`;
+  openSheet({title:isNew?'Nova caixinha':'Editar caixinha',body,saveLabel:isNew?'Criar':'Salvar',
+    onMount:sh=>{ if(isNew) setTimeout(()=>$('[name=name]',sh).focus(),350); },
+    onSave:sh=>{
+      const f=$('form',sh), g=n=>f.elements[n].value, name=g('name').trim(); if(!name){ toast('Informe o nome'); return false; }
+      const bal=parseMoney(g('balance')), data={name,emoji:g('emoji')||'🐷',color:g('color'),goal:parseMoney(g('goal'))||0};
+      let pot;
+      if(isNew){ pot={id:uid(),created:Date.now(),initial:bal,...data}; INV().pots.push(pot); }
+      else { pot=potById(p.id); Object.assign(pot,data); pot.initial=r2((pot.initial||0)+bal-potBalance(pot.id)); }
+      save(); render(); refreshPotDetails(); toast(isNew?'Caixinha criada':'Caixinha atualizada');
+    }});
+}
+function moveForm(potId,kind,mv){
+  const p=potById(potId); if(!p) return; const isNew=!mv;
+  mv=mv||{kind,amount:0,date:today(),account:mainAcc()?mainAcc().id:'',note:''}; kind=mv.kind;
+  const T={aporte:['Guardar em ','Quanto você guardou?','Saiu de'],resgate:['Resgatar de ','Quanto você resgatou?','Voltou para'],rendimento:['Rendimento · ','Quanto rendeu?','']}[kind];
+  const body=`<form autocomplete="off">
+    <div class="form"><div class="amount-field"><span>${T[1]}</span><input name="amount" inputmode="numeric" data-money placeholder="R$ 0,00" value="${mv.amount?moneyInput(mv.amount):''}"></div></div>
+    <div class="form"><div class="field"><label>Data</label><input name="date" type="date" value="${mv.date}"></div>
+      <div class="field"><label>Observação</label><input name="note" placeholder="Opcional" value="${esc(mv.note||'')}" maxlength="60"></div></div>
+    ${kind!=='rendimento'&&db.accounts.length?accField('account',T[2],validAcc(mv.account)||''):''}
+    <p class="hint">${kind==='aporte'?'Sai do saldo do banco, mas não entra nos gastos do mês.':kind==='resgate'?'Volta para o saldo do banco.':'Só aumenta o saldo da caixinha.'}</p></form>
+    ${!isNew?`<button class="btn danger" data-action="del-move" data-id="${mv.id}">Excluir lançamento</button>`:''}`;
+  openSheet({title:T[0]+p.name,body,saveLabel:isNew?'Salvar':'Salvar',
+    onMount:sh=>{ if(isNew) setTimeout(()=>$('[name=amount]',sh).focus(),350); },
+    onSave:sh=>{
+      const f=$('form',sh), g=n=>f.elements[n]?f.elements[n].value:'', amount=parseMoney(g('amount'));
+      if(!amount){ toast('Informe o valor'); return false; }
+      if(kind==='resgate'&&isNew&&amount>potBalance(potId)+0.001){ toast('A caixinha só tem '+money(potBalance(potId))); return false; }
+      const data={pot:potId,kind,amount,date:g('date')||today(),note:g('note').trim(),account:kind==='rendimento'?null:(g('account')||null)};
+      if(isNew) INV().moves.push({id:uid(),created:Date.now(),...data}); else Object.assign(INV().moves.find(x=>x.id===mv.id),data);
+      save(); render(); refreshPotDetails(); refreshAccDetails();
+      const a=accById(data.account); toast((kind==='aporte'?'Guardado':kind==='resgate'?'Resgatado':'Rendimento salvo')+' · '+p.name+': '+money(potBalance(potId))+(a&&kind!=='rendimento'?` · ${a.name}: ${money(accBalance(a.id))}`:''));
+    }});
+}
+function potDetail(id){
+  const p=potById(id); if(!p) return;
+  const v=potBalance(id), mv=potMoves(id), pct=p.goal?Math.min(100,Math.round(v/p.goal*100)):0;
+  const put=mv.filter(m=>m.kind==='aporte').reduce((s,m)=>s+m.amount,0), yld=mv.filter(m=>m.kind==='rendimento').reduce((s,m)=>s+m.amount,0);
+  const body=`<div class="hero" style="background:linear-gradient(135deg,${p.color},${hexA(p.color,.7)});box-shadow:none">
+      <div class="cap">${p.emoji||'🐷'} Saldo guardado</div><div class="big num" style="margin-bottom:10px">${money(v)}</div>
+      ${p.goal?`<div class="progress" style="background:rgba(255,255,255,.3)"><i style="width:${pct}%;background:#fff"></i></div><div class="cap" style="margin:6px 0 10px">${pct}% da meta de ${money(p.goal)}${v<p.goal?` · faltam ${money(p.goal-v)}`:' 🎉'}</div>`:''}
+      <div class="cols" style="grid-template-columns:1fr 1fr"><div class="col"><span>Você guardou</span><b class="num">${money(put)}</b></div><div class="col"><span>Rendeu</span><b class="num">${money(yld)}</b></div></div></div>
+    <div class="pot-acts" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px">
+      <button class="btn primary" style="margin:0" data-action="pot-move" data-id="${id}" data-kind="aporte"><span>🐷</span>Guardar</button>
+      <button class="btn" style="margin:0" data-action="pot-move" data-id="${id}" data-kind="resgate"><span>↩️</span>Resgatar</button>
+      <button class="btn" style="margin:0" data-action="pot-move" data-id="${id}" data-kind="rendimento"><span>📈</span>Rendeu</button></div>
+    <div class="section-title">Histórico</div>
+    ${mv.length?`<div class="card list">${mv.map(m=>{ const a=accById(m.account); return `<div class="row" data-action="edit-move" data-id="${m.id}"><div class="avatar">${m.kind==='aporte'?'🐷':m.kind==='resgate'?'↩️':'📈'}</div>
+      <div class="main"><div class="t">${m.kind==='aporte'?'Guardado':m.kind==='resgate'?'Resgate':'Rendimento'}${m.note?' · '+esc(m.note):''}</div><div class="s">${dayLabel(m.date)}${a?' · '+(m.kind==='resgate'?'para ':'de ')+esc(a.name):''}</div></div>
+      <div class="v num ${m.kind==='resgate'?'':'green'}">${m.kind==='resgate'?'−':'+'} ${money(m.amount)}</div></div>`; }).join('')}</div>`
+      :'<div class="card"><div class="empty" style="padding:18px">Nada lançado ainda. Toque em <b>Guardar</b> quando colocar dinheiro aqui.</div></div>'}
+    ${p.initial?`<p class="hint" style="margin:10px 0 0">Saldo inicial de ${money(p.initial)}.</p>`:''}
+    <div style="height:18px"></div><button class="btn" data-action="edit-pot" data-id="${id}">Ajustar saldo ou editar</button>`;
+  const sh=openSheet({title:p.name,body,cancelLabel:'Fechar'}); sh.el.dataset.potDetail=id;
+}
+function refreshPotDetails(){ sheets.filter(s=>s.el.dataset.potDetail).forEach(s=>{ const id=s.el.dataset.potDetail; closeSheet(s); if(potById(id)) setTimeout(()=>potDetail(id),10); }); }
 
 /* --- Tag --- */
 function tagForm(t, after){
@@ -1423,6 +1525,7 @@ function financeContext(){
   const m=thisMonth(), sur=monthlySurplus(), plan=db.debtPlan||{}, sim=debtSim(plan.monthly||0,plan.strategy||'menor');
   return JSON.stringify({hoje:today(),
     saldo_em_conta:db.accounts.map(a=>({banco:a.name,saldo:accBalance(a.id)})),
+    investimentos_e_reservas:INV().pots.map(p=>({caixinha:p.name,saldo:potBalance(p.id),meta:p.goal||null})),
     receitas_do_mes:incomesForMonth(m).map(i=>({nome:i.name,valor:i.amount,tipo:i.type==='unica'?'única':'mensal',recebida:!!db.receipts[i.id+'|'+m]})),
     contas_do_mes:billsForMonth(m).map(x=>({nome:x.b.name,valor:x.amount,paga:x.paid,dia:x.due,parcela:x.n?`${x.n}/${x.of}`:null})),
     gastos_variaveis_do_mes:(()=>{ const c={}; expensesForMonth(m).forEach(e=>{ const k=(CAT[e.category]||CAT.outros).name; c[k]=(c[k]||0)+e.amount; }); return {total:sumAmt(expensesForMonth(m)),por_categoria:c,hoje:sumAmt(db.expenses.filter(e=>e.date===today()))}; })(),
@@ -1688,7 +1791,7 @@ function profilesSheet(){
 function refreshProfilesSheet(){ sheets.forEach(s=>{ if(s.el.dataset.profiles&&s.el.redraw) s.el.redraw(); }); }
 
 const actions={
-  'go':el=>{ui.tab=el.dataset.tab; render(); scrollTo(0,0);},
+  'go':el=>{ui.tab=el.dataset.tab; render(); scrollTo(0,0); const t=el.dataset.scroll&&document.getElementById(el.dataset.scroll); if(t) setTimeout(()=>t.scrollIntoView({block:'start',behavior:'smooth'}),60);},
   'month':el=>{ui.month=addMonths(ui.month,+el.dataset.d); render();},
   'month-today':()=>{ if(ui.month!==thisMonth()){ui.month=thisMonth(); render();} },
   'add-menu':()=>actionSheet('O que deseja adicionar?',[
@@ -1736,6 +1839,13 @@ const actions={
   'csv-pick':el=>el.classList.toggle('on'),
   'toggle-recv':el=>toggleRecv(el.dataset.id),
   'new-acc':()=>accForm(),
+  'new-pot':()=>potForm(),
+  'edit-pot':el=>potForm(potById(el.dataset.id)),
+  'pot-detail':el=>potDetail(el.dataset.id),
+  'pot-move':el=>moveForm(el.dataset.id,el.dataset.kind),
+  'edit-move':el=>{ const m=INV().moves.find(x=>x.id===el.dataset.id); if(m) moveForm(m.pot,m.kind,m); },
+  'del-move':el=>confirmDanger('Excluir este lançamento da caixinha? O saldo do banco também volta.','Excluir',()=>{ INV().moves=INV().moves.filter(x=>x.id!==el.dataset.id); save(); while(sheets.length&&!sheets[sheets.length-1].el.dataset.potDetail) closeSheet(sheets[sheets.length-1]); render(); refreshPotDetails(); refreshAccDetails(); toast('Lançamento excluído'); }),
+  'del-pot':el=>confirmDanger('Excluir a caixinha e o histórico dela? O que foi guardado volta para o saldo dos bancos.','Excluir caixinha',()=>{ const id=el.dataset.id; INV().pots=INV().pots.filter(x=>x.id!==id); INV().moves=INV().moves.filter(x=>x.pot!==id); save(); while(sheets.length) closeSheet(sheets[sheets.length-1]); render(); toast('Caixinha excluída'); }),
   'edit-acc':el=>accForm(accById(el.dataset.id)),
   'acc-detail':el=>accDetail(el.dataset.id),
   'pick-acc':el=>{ const g=el.parentElement; $$('button',g).forEach(b=>b.classList.toggle('on',b===el)); g.nextElementSibling.value=el.dataset.v; },

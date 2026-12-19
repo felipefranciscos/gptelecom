@@ -157,6 +157,7 @@ async function swipe(el,dx){
 const say=t=>{ cap.textContent=t; cap.classList.add('on'); };
 const toastText=()=>{ const t=q('#toast'); return t?t.textContent:''; };
 const closeSheets=async()=>{ for(let i=0;i<4;i++){ const b=qa('.sheet.show [data-sheet=cancel]').pop(); if(!b) break; await tap(b); await sleep(300); } };
+const ev=code=>W().eval(code);
 function expect(cond,msg){ if(!cond) throw new Error(msg); }
 
 let li=null;
@@ -216,6 +217,16 @@ const SCEN=[
     await step('Se o mês ficar no ano que vem, o app avisa',async()=>{ const f=q('.sheet.show [name=first]'); f.value=(hoje.getFullYear()+1)+'-'+String(hoje.getMonth()+1).padStart(2,'0'); f.dispatchEvent(new W0.Event('input',{bubbles:true})); await sleep(900); expect(/Confira o mês e o ano/.test(q('.sheet.show #agSum').textContent),'sem aviso'); });
     await step('Voltando para este mês e salvando',async()=>{ const f=q('.sheet.show [name=first]'); f.value=mes; f.dispatchEvent(new W0.Event('input',{bubbles:true})); await sleep(700); expect(!/Confira/.test(q('.sheet.show #agSum').textContent),'aviso continua'); await tap(qa('.sheet.show .save').pop()); await sleep(600); expect(/1ª parcela em/.test(toastText()),'não salvou'); });
     await step('A parcela do acordo aparece em Contas deste mês',async()=>{ await closeSheets(); await tap(byText('Contas','#tabbar button')); const r=await waitFor(()=>byText('Acordo '+nome,'#view .row')); r.scrollIntoView({block:'center'}); await sleep(1200); });
+  }},
+  {id:'investir',name:'Investimentos',desc:'Guardar no cofrinho sem virar gasto',run:async()=>{
+    await step('Abrindo o app com dados de exemplo',()=>fresh());
+    let b0,g0; await step('Indo em Mais',async()=>{ b0=ev('totalBalance()'); g0=ev('monthTotals(thisMonth()).expTotal'); await tap(byText('Mais','#tabbar button')); await waitFor('#view [data-action=new-pot]'); });
+    await step('Criando a caixinha "Cofrinho" com meta de R$ 1.000,00',async()=>{ await tap('#view [data-action=new-pot]'); await typeInto('.sheet.show [name=name]','Cofrinho'); await tap('.sheet.show [data-v="🐷"]'); await typeInto('.sheet.show [name=goal]','100000'); await tap(qa('.sheet.show .save').pop()); await sleep(600); });
+    await step('Abrindo a caixinha',async()=>{ await tap(await waitFor('#view [data-action=pot-detail]')); await waitFor('.sheet.show [data-kind=aporte]'); await sleep(500); });
+    await step('Guardando R$ 100,00',async()=>{ await tap('.sheet.show [data-kind=aporte]'); await typeInto(()=>qa('.sheet.show [name=amount]').pop(),'10000'); await tap(qa('.sheet.show .save').pop()); await sleep(900); expect(/Guardado/.test(toastText()),'não guardou'); });
+    await step('Saiu R$ 100,00 do banco e não virou gasto',async()=>{ expect(Math.abs(ev('totalBalance()')-(b0-100))<0.01,'banco ficou '+ev('totalBalance()')); expect(Math.abs(ev('monthTotals(thisMonth()).expTotal')-g0)<0.01,'virou gasto'); expect(ev('investTotal()')===100,'caixinha com '+ev('investTotal()')); await sleep(800); });
+    await step('Registrando que rendeu R$ 1,23',async()=>{ await tap('.sheet.show [data-kind=rendimento]'); await typeInto(()=>qa('.sheet.show [name=amount]').pop(),'123'); await tap(qa('.sheet.show .save').pop()); await sleep(900); expect(ev('investTotal()')===101.23,'caixinha com '+ev('investTotal()')); });
+    await step('Fechando: o total aparece no Início',async()=>{ await closeSheets(); await tap(byText('Início','#tabbar button')); const c=await waitFor('#view .invest-card'); c.scrollIntoView({block:'center'}); await sleep(1300); expect(/101,23/.test(c.textContent),'card sem o total'); });
   }},
 ];
 
