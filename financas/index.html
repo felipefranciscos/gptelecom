@@ -234,7 +234,7 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
 .actions .ttl{padding:14px;text-align:center;font-size:13px;color:var(--label2);border-bottom:.5px solid var(--sep)}
 .actions button.cancel{font-weight:600}
 .actions button.danger{color:var(--red)}
-#toast{position:fixed;left:50%;top:calc(var(--sat) + 10px);transform:translate(-50%,-150%);z-index:60;background:var(--card);color:var(--label);
+#toast{position:fixed;left:50%;top:calc(var(--sat) + 64px);transform:translate(-50%,-150%);z-index:60;background:var(--card);color:var(--label);
   padding:10px 18px;border-radius:99px;font-size:15px;font-weight:500;box-shadow:0 8px 30px rgba(0,0,0,.18);transition:transform .35s cubic-bezier(.2,.9,.3,1);width:max-content;max-width:calc(100% - 32px);text-align:center;border-radius:18px}
 #toast.show{transform:translate(-50%,0)}
 
@@ -489,10 +489,12 @@ function save(){
     const K=pk(k), j=JSON.stringify(v); if(store.last[K]===j) continue; store.last[K]=j; queueWrite(K,v);
   }
 }
+const profPending=new Set(); // perfis criados aqui que a nuvem ainda não confirmou
 function saveProf(){
   try{ localStorage.setItem(PROF_KEY, JSON.stringify(prof)); }catch(e){}
-  if(store.mode!=='cloud') return; const v={list:prof.list}, j=JSON.stringify(v);
-  if(store.last.profiles!==j){ store.last.profiles=j; queueWrite('profiles',v); }
+  if(store.mode!=='cloud') return Promise.resolve(true); const v={list:prof.list}, j=JSON.stringify(v);
+  if(store.last.profiles===j) return Promise.resolve(true);
+  store.last.profiles=j; return queueWrite('profiles',v);
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function queueWrite(k,v){
@@ -501,8 +503,11 @@ function queueWrite(k,v){
   store.chains[k]=(store.chains[k]||Promise.resolve())
     .then(op)
     .catch(async e=>{ if(e&&e.code==='unavailable'){ await sleep(700+Math.random()*900); return op(); } throw e; })
-    .catch(e=>{ store.last[k]=null; toast(e&&e.code==='quota_exceeded'?'Espaço na nuvem cheio':'Não consegui salvar na nuvem'); })
+    .then(()=>true)
+    .catch(e=>{ store.last[k]=null; store.lastError=(e&&(e.code||e.message))||'erro';
+      toast(e&&e.code==='quota_exceeded'?'Espaço na nuvem cheio':'Não consegui salvar na nuvem ('+String(store.lastError).slice(0,60)+')',4000); return false; })
     .finally(()=>{ store.pending--; setSync(); });
+  return store.chains[k];
 }
 function setSync(){ const el=document.getElementById('sync'); if(el) el.textContent=syncText(); }
 function syncText(){
@@ -535,8 +540,10 @@ async function initCloud(){
       store.docs=docs; store.last={}; Object.entries(docs).forEach(([k,v])=>{ store.last[k]=JSON.stringify(v); });
       // perfis: a nuvem manda; se ainda não existe lá, envia os deste aparelho
       if(docs.profiles&&Array.isArray(docs.profiles.list)&&docs.profiles.list.length){
-        const pins={}; prof.list.forEach(x=>pins[x.id]=x.pin);
-        prof={list:docs.profiles.list}; try{ localStorage.setItem(PROF_KEY, JSON.stringify(prof)); }catch(e){}
+        const cloudIds=new Set(docs.profiles.list.map(x=>x.id)); [...profPending].forEach(id=>{ if(cloudIds.has(id)) profPending.delete(id); });
+        const keep=prof.list.filter(x=>profPending.has(x.id));
+        prof={list:[...docs.profiles.list,...keep]}; try{ localStorage.setItem(PROF_KEY, JSON.stringify(prof)); }catch(e){}
+        if(keep.length) setTimeout(()=>saveProf(),400);
         if(cur&&!pfById(cur)){ cur=null; curSrc=null; }
         else if(cur&&curSrc!=='chosen'&&(pfById(cur).pin||(curSrc==='default'&&prof.list.length>1))){ cur=null; curSrc=null; }
       } else if(!snap.metadata.fromCache&&(prof.list.length>1||prof.list[0].name||prof.list[0].pin)) saveProf();
@@ -885,7 +892,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar dados deste perfil</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.3.1</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.3.2</p>`;
   deskButton();
 }
 
@@ -927,7 +934,7 @@ function actionSheet(title, items){
   requestAnimationFrame(()=>{bd.classList.add('show');el.classList.add('show');});
 }
 const confirmDanger=(title,label,fn)=>actionSheet(title,[{label,danger:true,fn}]);
-let toastT; function toast(msg){const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),1800);}
+let toastT; function toast(msg,ms=1800){const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),ms);}
 
 /* --- campos reutilizáveis --- */
 function segField(name, options, value){
@@ -1774,14 +1781,18 @@ function profileForm(p,fromPicker){
       const f=$('form',sh), name=f.elements.name.value.trim(), pin=f.elements.pin.value.trim();
       if(!name){ toast('Informe o nome'); return false; }
       if(pin&&!/^\d{4}$/.test(pin)){ toast('A senha precisa ter 4 números'); return false; }
-      (async()=>{
+      (async()=>{ try{
         const id=isNew?uid():p.id, data={name,color:f.elements.color.value,emoji:f.elements.emoji.value};
         if(pin) data.pin=await pinHash(id,pin); else if(f.elements.nopin&&f.elements.nopin.checked) data.pin=null;
-        if(isNew) prof.list.push({id,pin:null,...data}); else Object.assign(pfById(id),data);
-        saveProf();
-        if(isNew&&fromPicker) showPicker(); else if(isNew) toast('Perfil criado. Toque em Trocar de perfil para entrar nele.'); else toast('Perfil atualizado');
-        if(cur) render(); refreshProfilesSheet();
-      })();
+        if(isNew){ prof.list.push({id,pin:null,...data}); profPending.add(id); } else Object.assign(pfById(id),data);
+        const sync=saveProf();
+        refreshProfilesSheet(); if(isNew&&fromPicker) showPicker();
+        try{ if(cur) render(); }catch(e){ console.error(e); }
+        const ok=await sync;
+        if(!ok) toast('Perfil salvo só neste aparelho por enquanto. Vou tentar de novo.',4000);
+        else if(isNew&&!fromPicker) toast('Perfil "'+name+'" criado. Toque em Trocar de perfil para entrar nele.',3500);
+        else if(!isNew) toast('Perfil atualizado');
+      }catch(e){ console.error(e); toast('Erro ao salvar o perfil: '+String(e&&e.message||e).slice(0,80),5000); } })();
     }});
 }
 function deleteProfile(id){
