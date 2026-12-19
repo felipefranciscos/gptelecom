@@ -4,3 +4,5 @@ widget-financas/index.html
 widget-financas/start.js
 widget-financas/review.json
 widget-financas/.*
+widget-financas/*.svg
+widget-financas/kept/
