@@ -205,6 +205,15 @@ const SCEN=[
     await step('Senha errada (1111): não entra',async()=>{ for(const k of '1111') await tap(`#pscreen [data-k="${k}"]`); await sleep(700); expect(!!q('#pscreen .ppad'),'entrou com senha errada'); });
     await step('Senha certa (1234): entra nas finanças do Felipe',async()=>{ for(const k of '1234') await tap(`#pscreen [data-k="${k}"]`); await sleep(900); expect(!q('#pscreen'),'não entrou'); });
   }},
+  {id:'perfil-tela',name:'Novo perfil na tela de entrada',desc:'Criar perfil em "Quem está usando?"',run:async()=>{
+    await step('Abrindo o app com dados de exemplo',()=>fresh());
+    await step('Mais → Trocar de perfil',async()=>{ await tap(byText('Mais','#tabbar button')); await tap(byText('Trocar de perfil')); await waitFor('#pscreen [data-pfnew]'); await sleep(700); });
+    await step('Tocando em "Novo perfil": o formulário aparece na frente',async()=>{ await tap('#pscreen [data-pfnew]'); const sh=await waitFor('.sheet.show [name=name]'); await sleep(500);
+      const r=sh.getBoundingClientRect(), top=D().elementFromPoint(r.x+r.width/2,r.y+r.height/2); expect(top&&top.closest('.sheet'),'formulário escondido atrás da tela'); });
+    await step('Nome Empresa e salvar',async()=>{ await typeInto('.sheet.show [name=name]','Empresa'); await tap(qa('.sheet.show .save').pop()); await sleep(900); });
+    await step('"Empresa" aparece em Quem está usando?',async()=>{ expect(!!byText('Empresa','.pitem'),'perfil não apareceu'); await sleep(700); });
+    await step('Entrando no perfil novo',async()=>{ await tap(byText('Empresa','.pitem')); await sleep(900); expect(!q('#pscreen'),'não entrou'); });
+  }},
   {id:'acordo',name:'Acordo vira conta',desc:'1ª parcela no mês certo',run:async()=>{
     await step('Abrindo o app com dados de exemplo',()=>fresh());
     await step('Indo para Dívidas',async()=>{ await tap(byText('Dívidas','#tabbar button')); await waitFor('#view [data-action=new-debt]'); });

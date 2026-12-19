@@ -327,6 +327,7 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
 /* Perfis */
 .pf-av{display:inline-grid;place-items:center;border-radius:50%;color:#fff;font-weight:700;flex:none;line-height:1}
 .pf-chip{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--label2);padding:0}
+body:has(#pscreen) .backdrop{z-index:85}body:has(#pscreen) .sheet,body:has(#pscreen) .actions{z-index:86}body:has(#pscreen) #toast{z-index:90}
 .pscreen{position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;opacity:0;transition:opacity .25s;padding:calc(var(--sat) + 40px) 20px calc(var(--sab) + 30px)}
 .pscreen.show{opacity:1}
 .pwrap{max-width:420px;margin:0 auto;display:flex;flex-direction:column;align-items:center}
@@ -884,7 +885,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar dados deste perfil</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.3</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.3.1</p>`;
   deskButton();
 }
 
@@ -1718,7 +1719,7 @@ function enterProfile(id){
   hidePicker(); lastTab=null; render(); scrollTo(0,0);
   const p=pfById(id); if(prof.list.length>1) toast('Olá, '+pfName(p)+'!');
 }
-function switchProfile(){ save(); cur=null; curSrc=null; try{ sessionStorage.removeItem(CUR_KEY); }catch(e){} showPicker(); }
+function switchProfile(){ save(); while(sheets.length){ const s=sheets.pop(); s.el.remove(); s.bd.remove(); } cur=null; curSrc=null; try{ sessionStorage.removeItem(CUR_KEY); }catch(e){} showPicker(); }
 function showPicker(){
   let el=$('#pscreen'); if(!el){ el=document.createElement('div'); el.id='pscreen'; el.className='pscreen'; document.body.append(el); requestAnimationFrame(()=>el.classList.add('show')); }
   if(el.dataset.pin) return;
