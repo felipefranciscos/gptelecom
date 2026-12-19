@@ -228,6 +228,14 @@ const SCEN=[
     await step('Registrando que rendeu R$ 1,23',async()=>{ await tap('.sheet.show [data-kind=rendimento]'); await typeInto(()=>qa('.sheet.show [name=amount]').pop(),'123'); await tap(qa('.sheet.show .save').pop()); await sleep(900); expect(ev('investTotal()')===101.23,'caixinha com '+ev('investTotal()')); });
     await step('Fechando: o total aparece no Início',async()=>{ await closeSheets(); await tap(byText('Início','#tabbar button')); const c=await waitFor('#view .invest-card'); c.scrollIntoView({block:'center'}); await sleep(1300); expect(/101,23/.test(c.textContent),'card sem o total'); });
   }},
+  {id:'bancos',name:'Logo e cor do banco',desc:'Nome do banco vira logo e cor da marca',run:async()=>{
+    await step('Abrindo o app com dados de exemplo',()=>fresh());
+    await step('Indo em Mais → Adicionar banco',async()=>{ await tap(byText('Mais','#tabbar button')); await tap(await waitFor('#view .btn[data-action=new-acc]')); await waitFor('.sheet.show [name=name]'); });
+    await step('Digitando "PicPay": cor verde do PicPay escolhida sozinha',async()=>{ await typeInto('.sheet.show [name=balance]','30900'); await typeInto('.sheet.show [name=name]','PicPay'); await sleep(500); expect(W().document.querySelector('.sheet.show [name=color]').value==='#11C76F','cor '+W().document.querySelector('.sheet.show [name=color]').value); });
+    await step('Salvando o banco',async()=>{ await tap(qa('.sheet.show .save').pop()); await sleep(900); });
+    await step('Na lista aparece a logo do PicPay',async()=>{ const r=[...W().document.querySelectorAll('#view [data-action=acc-detail]')].find(x=>/PicPay/.test(x.textContent)); expect(r&&r.querySelector('.bank-logo'),'sem logo na lista'); r.scrollIntoView({block:'center'}); await sleep(1000); });
+    await step('No Início, o cartão do banco fica verde com a logo',async()=>{ await tap(byText('Início','#tabbar button')); await sleep(500); const t=[...W().document.querySelectorAll('#view .bank-tile')].find(x=>/PicPay/.test(x.textContent)); expect(t&&t.querySelector('.bank-logo'),'sem logo no cartão'); t.scrollIntoView({block:'center',inline:'center'}); await sleep(1300); expect(/309,00/.test(t.textContent),'saldo '+t.textContent); });
+  }},
 ];
 
 function renderScen(){

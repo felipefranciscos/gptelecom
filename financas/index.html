@@ -107,6 +107,10 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
 .tile{background:var(--card);border-radius:var(--radius);padding:14px;text-align:left}
 .tile:active{opacity:.7}
+.tile.bank-tile{color:#fff}.tile.bank-tile span{color:rgba(255,255,255,.88);font-weight:600}.tile.bank-tile b{color:#fff}
+.bank-ic{margin-bottom:8px;height:32px}.bank-ic .acc-ini{background:rgba(255,255,255,.25);color:#fff}
+.bank-logo{display:block;object-fit:cover}.acc-ini{display:grid;place-items:center;font-weight:700;color:#fff;background:rgba(255,255,255,.22)}
+.avatar .acc-ini{background:transparent}
 .tile .ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:15px;margin-bottom:8px}
 .tile span{font-size:13px;color:var(--label2);display:block}
 .tile b{font-size:20px;font-weight:700}
@@ -552,6 +556,19 @@ function tagHTML(ids){ return (ids||[]).map(tagById).filter(Boolean).map(t=>`<sp
 
 /* ============ Bancos e saldo ============ */
 const accById = id=>id?db.accounts.find(a=>a.id===id):null;
+// Logos dos bancos (SVG de github.com/Tgentil/Bancos-em-SVG), detectados pelo nome da conta.
+const BANKS=[
+  {re:/ita[uú]/i, color:'#EC7000', svg:"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 192.756 192.756\"><g transform=\"matrix(1.0956136,0,0,1.0953752,-9.1705995,-9.1476388)\"><path d=\"M 40.673,8.504 152.346,8.57 c 17.529,0 31.973,14.443 31.906,32.038 V 152.28 c 0,17.596 -14.443,31.973 -32.037,31.973 L 40.476,184.187 C 22.881,184.123 8.504,169.746 8.504,152.15 L 8.635,40.476 C 8.635,22.882 23.013,8.438 40.673,8.504 Z\" fill=\"#33348e\"/><path d=\"m 159.502,88.664 h -12.736 l -5.252,9.979 h 8.928 z m 8.469,16.217 h -12.408 v 26.785 c 0,8.207 -5.516,10.57 -9.584,10.57 -3.875,0 -8.143,-1.445 -8.076,-8.602 V 104.88 h -12.408 l -0.066,30.527 c 0,11.816 6.764,17.068 16.086,17.068 6.498,0.066 11.555,-2.758 14.377,-7.746 h 0.131 v 6.5 h 11.949 v -46.348 z m -52.194,12.275 c 0,-11.488 -12.078,-13.523 -18.775,-13.523 -9.651,0 -19.696,2.035 -21.206,16.215 H 87.81 c 0.394,-2.691 1.51,-6.434 7.681,-6.434 3.217,0 8.208,0.264 8.208,5.385 0,2.625 -2.43,3.414 -4.4,3.676 l -11.16,1.641 c -7.944,1.117 -13.852,5.777 -13.852,14.838 0,9.584 7.353,13.523 14.377,13.523 8.535,0 12.539,-3.873 15.297,-6.695 0.262,2.561 0.459,3.217 1.182,5.449 l 10.701,-0.066 c 0,-5.121 -0.066,-8.863 -0.066,-8.928 V 117.156 Z M 62.863,88.664 H 50.455 v 16.15 h -6.434 v 8.732 h 6.368 v 28.164 c 0,5.973 1.904,10.045 12.671,10.045 h 1.642 c 1.969,0 3.938,-0.133 5.843,-0.197 V 142.3 c -0.854,0.066 -1.772,0.197 -2.561,0.197 -5.055,0 -5.187,-1.051 -5.187,-3.809 l 0.066,-25.143 h 7.747 v -8.732 H 62.863 Z M 38.31,88.598 H 24.917 l -0.066,62.566 h 13.393 z\" fill=\"#fff22d\"/><path d=\"m 103.699,134.619 v -5.973 c -1.248,0.984 -3.35,1.771 -8.47,2.494 -4.661,0.787 -8.469,1.969 -8.469,7.025 0,4.201 3.414,5.58 5.777,5.58 5.516,0.001 11.162,-3.479 11.162,-9.126 z\" fill=\"#33348e\"/></g></svg>"},
+  {re:/\bnu\b|nubank/i, color:'#820AD1', svg:"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" rx=\"22\" fill=\"#820AD1\"/><g transform=\"translate(18 32.4) scale(1.1)\"><path d=\"M10.4699 3.05246C12.304 1.12557 14.7369 0 17.5951 0C23.1632 0 26.8549 4.06542 27.5612 10.1557C27.7902 12.1335 27.7881 14.9219 27.7858 18.1516C27.7855 18.4828 27.7853 18.8187 27.7853 19.1588V31.2578H20.1281V22.309C20.1281 22.309 20.1125 14.6501 20.0657 13.2187C19.8602 6.98449 16.1695 3.06722 10.4691 3.06301C8.74925 4.88006 7.82773 7.10172 7.69183 10.4987C7.67315 10.9725 7.67785 12.6519 7.68404 14.8653C7.68725 16.0121 7.69086 17.3023 7.69183 18.6424C7.6975 24.4753 7.69183 31.2591 7.69183 31.2591H0.0346685V17.487C0.0346685 17.0151 0.0260685 16.5392 0.0174352 16.0614C6.75514e-05 15.1003 -0.0174352 14.1318 0.0346685 13.1728C0.121182 11.5741 0.397742 10.0025 1.14374 8.54252C2.85132 5.1978 6.35016 3.04426 10.0802 3.04426C10.2105 3.04426 10.3409 3.047 10.4699 3.05246Z\" fill=\"#fff\"/><path d=\"M57.9653 18.8272C58.0174 17.8682 57.9999 16.8996 57.9826 15.9386C57.9739 15.4608 57.9653 14.9849 57.9653 14.513V0.740867H50.3082C50.3082 0.740867 50.3025 7.52467 50.3082 13.3575C50.3091 14.6976 50.3127 15.9877 50.3159 17.1345C50.3221 19.348 50.3268 21.0274 50.3082 21.5012C50.1723 24.8983 49.2507 27.1199 47.5309 28.937C41.8306 28.9327 38.14 25.0154 37.9344 18.7813C37.8876 17.3499 37.8678 13.7978 37.8678 9.68381V0.735023L30.2163 0.742173V12.8412C30.2163 13.1813 30.216 13.5171 30.2158 13.8484C30.2134 17.0781 30.2114 19.8664 30.4404 21.8443C31.1452 27.9346 34.8369 32 40.405 32C43.2633 32 45.6962 30.8744 47.5303 28.9475C47.6592 28.953 47.7895 28.9557 47.9198 28.9557C51.6498 28.9557 55.1487 26.8022 56.8563 23.4575C57.6023 21.9974 57.8788 20.4259 57.9653 18.8272Z\" fill=\"#fff\"/></g></svg>"},
+  {re:/pic\s*pay.*empresa/i, color:'#0B5D3B', svg:"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" rx=\"22\" fill=\"#0E3B27\"/><g transform=\"translate(19 19) scale(.0248)\"><path d=\"M2237.9,460.77h-262.1v264.27h262.1v-264.27ZM766.13,589.5h-376.3v332.03h349.43c221.77,0,349.43,108.4,349.43,311.7s-127.67,318.47-349.43,318.47h-349.43v-623.4H0v1456.83h389.8v-501.43h369.57c450.3,0,712.4-243.93,712.4-664.03,0-393-255.4-630.17-705.67-630.17h.03ZM2500,196.5h-786.27v792.8h786.27V196.5h0ZM2372.3,853.77h-524.17V325.23h524.17v528.53Z\" fill=\"#11C76F\"/></g></svg>"},
+  {re:/pic\s*pay/i, color:'#11C76F', svg:"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect width=\"100\" height=\"100\" rx=\"22\" fill=\"#11C76F\"/><g transform=\"translate(19 19) scale(.0248)\"><path d=\"M2237.9,460.77h-262.1v264.27h262.1v-264.27ZM766.13,589.5h-376.3v332.03h349.43c221.77,0,349.43,108.4,349.43,311.7s-127.67,318.47-349.43,318.47h-349.43v-623.4H0v1456.83h389.8v-501.43h369.57c450.3,0,712.4-243.93,712.4-664.03,0-393-255.4-630.17-705.67-630.17h.03ZM2500,196.5h-786.27v792.8h786.27V196.5h0ZM2372.3,853.77h-524.17V325.23h524.17v528.53Z\" fill=\"#fff\"/></g></svg>"},
+];
+const bankOf=name=>BANKS.find(b=>b.re.test(name||''))||null;
+const LOGO_URL=new Map();
+const bankLogo=(name,size=30,r=8)=>{ const b=bankOf(name); if(!b) return '';
+  if(!LOGO_URL.has(b.svg)) LOGO_URL.set(b.svg,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(b.svg));
+  return `<img class="bank-logo" alt="" src="${LOGO_URL.get(b.svg)}" style="width:${size}px;height:${size}px;border-radius:${r}px">`; };
+const accIcon=(a,size=30,r=8)=>bankLogo(a.name,size,r)||`<span class="acc-ini" style="width:${size}px;height:${size}px;border-radius:${r}px;font-size:${Math.round(size*.5)}px">${esc(a.name.slice(0,1).toUpperCase())}</span>`;
 const mainAcc = ()=>db.accounts.find(a=>a.main)||db.accounts[0]||null;
 const validAcc = id=>accById(id)?id:(mainAcc()?mainAcc().id:null);
 // movimentos que mexem no saldo: todo gasto, conta paga ou receita recebida ligado ao banco (qualquer data).
@@ -741,8 +758,8 @@ function potRow(p){ const v=potBalance(p.id), pct=p.goal?Math.min(100,Math.round
     <div class="main"><div class="t">${esc(p.name)}</div><div class="s">${p.goal?`${pct}% da meta de ${money(p.goal)}`:'Sem meta'}</div>${p.goal?`<div class="bar"><i style="width:${pct}%;background:${p.color}"></i></div>`:''}</div>
     <div class="v num">${money(v)}</div>${ICON.chev}</div>`; }
 function accStrip(){
-  return `<div class="chips" style="margin-top:12px;padding-bottom:4px">${db.accounts.map(a=>{ const v=accBalance(a.id); return `<button class="tile" style="flex:none;min-width:150px" data-action="acc-detail" data-id="${a.id}">
-    <div class="ic" style="background:${hexA(a.color,.16)};color:${a.color};font-weight:700">${esc(a.name.slice(0,1).toUpperCase())}</div><span>${esc(a.name)}</span><b class="num ${v<0?'red':''}">${money(v)}</b></button>`; }).join('')}
+  return `<div class="chips" style="margin-top:12px;padding-bottom:4px">${db.accounts.map(a=>{ const v=accBalance(a.id); return `<button class="tile bank-tile" style="flex:none;min-width:150px;background:linear-gradient(135deg,${a.color},${hexA(a.color,.78)})" data-action="acc-detail" data-id="${a.id}">
+    <div class="bank-ic">${accIcon(a,32,9)}</div><span>${esc(a.name)}</span><b class="num">${v<0?'−':''}${money(Math.abs(v))}</b></button>`; }).join('')}
     <button class="tile" style="flex:none;min-width:120px;color:var(--blue)" data-action="new-acc"><div class="ic" style="background:var(--fill)">＋</div><span>Adicionar</span><b style="font-size:15px">Banco</b></button></div>`;
 }
 function catBreakdown(exps){
@@ -824,7 +841,7 @@ function renderMore(){
   <div class="card list" style="margin-top:6px"><div class="row" data-action="profiles">${pfAvatar(me,48)}<div class="main"><div class="t" style="font-weight:600">${esc(pfName(me))}</div><div class="s">${prof.list.length>1?prof.list.length+' perfis neste app':'Perfil e senha'}${me.pin?' · 🔒':''}</div></div>${ICON.chev}</div>
     <div class="row" data-action="switch-profile"><div class="avatar">🔄</div><div class="main"><div class="t" style="color:var(--blue)">Trocar de perfil</div></div></div></div>
   <div class="section-title">Bancos e carteiras ${db.accounts.length?`<span class="num">${money(totalBalance())}</span>`:''}</div>
-  ${db.accounts.length?`<div class="card list">${db.accounts.map(a=>{ const v=accBalance(a.id); return `<div class="row" data-action="acc-detail" data-id="${a.id}"><div class="avatar" style="background:${hexA(a.color,.16)};color:${a.color};font-weight:700;font-size:16px">${esc(a.name.slice(0,1).toUpperCase())}</div>
+  ${db.accounts.length?`<div class="card list">${db.accounts.map(a=>{ const v=accBalance(a.id); return `<div class="row" data-action="acc-detail" data-id="${a.id}"><div class="avatar" style="background:${a.color};padding:0;overflow:hidden">${accIcon(a,36,10)}</div>
     <div class="main"><div class="t">${esc(a.name)}</div><div class="s">${a.main?'Principal · ':''}Saldo atualizado</div></div><div class="v num ${v<0?'red':''}">${money(v)}</div>${ICON.chev}</div>`; }).join('')}</div>`
   :`<div class="card"><div class="empty" style="padding:22px">Cadastre o banco onde você recebe para acompanhar o saldo.</div></div>`}
   <button class="btn" style="margin-top:10px" data-action="new-acc">＋ Adicionar banco ou carteira</button>
@@ -867,7 +884,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar dados deste perfil</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.2</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.3</p>`;
   deskButton();
 }
 
@@ -1067,10 +1084,17 @@ function accForm(a){
       <div class="field">${segField('main',[['1','Banco principal'],['0','Secundário']],a.main?'1':'0')}</div>
     </div>
     <p class="hint">O banco principal é usado quando você não escolhe outro.</p>
-    <div class="form"><div class="field col"><label>Cor</label><div class="swatches">${COLORS.map(c=>`<button type="button" data-action="pick-color" data-v="${c}" class="${c===a.color?'on':''}" style="background:${c};color:${c}"></button>`).join('')}</div><input type="hidden" name="color" value="${a.color}"></div></div>
+    <div class="form"><div class="field col"><label>Cor</label><div class="swatches" data-accsw>${[...new Set([...BANKS.map(b=>b.color).filter(c=>c===a.color||c===bankOf(a.name)?.color),...COLORS])].map(c=>`<button type="button" data-action="pick-color" data-v="${c}" class="${c===a.color?'on':''}" style="background:${c};color:${c}"></button>`).join('')}</div><input type="hidden" name="color" value="${a.color}"></div></div>
+    <p class="hint" data-brandhint>${bankOf(a.name)?'Logo e cor do banco reconhecidos pelo nome.':'Itaú, Nubank e PicPay ganham logo e cor do banco automaticamente.'}</p>
     </form>${!isNew?`<button class="btn danger" data-action="del-acc" data-id="${a.id}">Excluir banco</button>`:''}`;
   openSheet({title:isNew?'Novo banco':'Editar banco',body,saveLabel:isNew?'Adicionar':'Salvar',
-    onMount:sh=>{ if(isNew) setTimeout(()=>$('[name=name]',sh).focus(),350); },
+    onMount:sh=>{ if(isNew) setTimeout(()=>$('[name=name]',sh).focus(),350);
+      const nm=$('[name=name]',sh), col=$('[name=color]',sh), sw=$('[data-accsw]',sh); let last=bankOf(a.name);
+      nm.addEventListener('input',()=>{ const b=bankOf(nm.value); if(b===last) return; last=b;
+        $('[data-brandhint]',sh).textContent=b?'Logo e cor do banco reconhecidos pelo nome.':'Itaú, Nubank e PicPay ganham logo e cor do banco automaticamente.';
+        if(!b) return;
+        if(!$(`[data-v="${b.color}"]`,sw)) sw.insertAdjacentHTML('afterbegin',`<button type="button" data-action="pick-color" data-v="${b.color}" style="background:${b.color};color:${b.color}"></button>`);
+        $$('button',sw).forEach(x=>x.classList.toggle('on',x.dataset.v===b.color)); col.value=b.color; }); },
     onSave:sh=>{
       const f=$('form',sh), g=n=>f.elements[n].value; const name=g('name').trim(); if(!name){toast('Informe o nome');return false;}
       const bal=parseMoney(g('balance')), main=g('main')==='1';
@@ -1087,7 +1111,7 @@ function accDetail(id){
   const mv=accMovements(id), bal=accBalance(id);
   const ins=mv.filter(m=>m.amount>0&&m.date.startsWith(ui.month)).reduce((s,m)=>s+m.amount,0), outs=mv.filter(m=>m.amount<0&&m.date.startsWith(ui.month)).reduce((s,m)=>s-m.amount,0);
   const body=`<div class="hero" style="background:linear-gradient(135deg,${a.color},${hexA(a.color,.7)});box-shadow:none">
-      <div class="cap">Saldo atual</div><div class="big num" style="margin-bottom:10px">${money(bal)}</div>
+      <div class="cap" style="display:flex;align-items:center;gap:10px">${accIcon(a,34,9)}<span>Saldo atual</span></div><div class="big num" style="margin-bottom:10px">${money(bal)}</div>
       <div class="cols" style="grid-template-columns:1fr 1fr"><div class="col"><span>Entrou em ${monthShort(ui.month)}</span><b class="num">${money(ins)}</b></div><div class="col"><span>Saiu em ${monthShort(ui.month)}</span><b class="num">${money(outs)}</b></div></div></div>
     <div class="section-title">Extrato</div>
     ${mv.length?`<div class="card list">${mv.slice(0,80).map(m=>`<div class="row"><div class="avatar">${m.icon}</div><div class="main"><div class="t">${esc(m.label)}</div><div class="s">${dayLabel(m.date)}</div></div><div class="v num ${m.amount>0?'green':''}">${m.amount>0?'+':'−'} ${money(Math.abs(m.amount))}</div></div>`).join('')}</div>`
