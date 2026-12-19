@@ -1,0 +1,12 @@
+{"level": 3, "use": "personal",
+ "core": "contas que faltam pagar no mês (nome, valor, dia), total que falta, gasto de hoje, botão lançar despesa, botão atualizar",
+ "asked": "",
+ "theme": false,
+ "build": "subs",
+ "things": ["boleto com código de barras", "calendário de parede", "cofrinho", "carteira", "recibo de caixa", "agenda de vencimentos"],
+ "ideas": [
+  {"name": "Recibo do mês", "body": "fita de recibo branca com picote no topo, linhas pontilhadas entre conta e valor", "holds": "cabeça do recibo = falta pagar; linhas = contas com dia e valor; rodapé = gasto hoje", "detail": "sem código de barras, sem sombra", "own": false, "ground": "#F7F7F5 #1C1C1E #0A7CFF #2B2B2B, dark #161618", "type": "default", "rows": "dia em caixa pequena, nome, valor à direita monoespaçado", "fit": 5, "calm": false},
+  {"name": "Calendário de vencimentos", "body": "faixa de 7 dias como folhas de calendário, a conta vence na folha do dia", "holds": "folha = dia; ponto na folha = conta; número grande = falta pagar", "detail": "sem nomes no small", "own": false, "ground": "#0B3D91 #FFFFFF #FFD43B #6EA8FE, dark #081F4A", "type": "rounded", "rows": "folha com dia, nome, valor", "fit": 3, "calm": false},
+  {"name": "Carteira verde", "body": "fundo verde profundo como nota de real, número grande branco", "holds": "número = falta pagar; lista = próximas contas", "detail": "sem textura de cédula", "own": true, "ground": "#0E5E3A #FFFFFF #7CE0A3 #0A4329, dark #08341F", "type": "rounded", "rows": "dia, nome, valor", "fit": 4, "calm": false},
+  {"name": "Cartão limpo", "body": "card branco, tinta preta, azul do app para o número e o botão", "holds": "título = falta pagar no mês; lista = contas pendentes; linha = gasto hoje", "detail": "sem ícones decorativos", "own": false, "ground": "#FFFFFF #111111 #0A7CFF #8E8E93, dark #1C1C1E", "type": "default", "rows": "nome em cima, dia e valor embaixo", "fit": 5, "calm": true}
+ ]}
