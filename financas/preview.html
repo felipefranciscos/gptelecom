@@ -245,6 +245,13 @@ const SCEN=[
     await step('Na lista aparece a logo do PicPay',async()=>{ const r=[...W().document.querySelectorAll('#view [data-action=acc-detail]')].find(x=>/PicPay/.test(x.textContent)); expect(r&&r.querySelector('.bank-logo'),'sem logo na lista'); r.scrollIntoView({block:'center'}); await sleep(1000); });
     await step('No Início, o cartão do banco fica verde com a logo',async()=>{ await tap(byText('Início','#tabbar button')); await sleep(500); const t=[...W().document.querySelectorAll('#view .bank-tile')].find(x=>/PicPay/.test(x.textContent)); expect(t&&t.querySelector('.bank-logo'),'sem logo no cartão'); t.scrollIntoView({block:'center',inline:'center'}); await sleep(1300); expect(/309,00/.test(t.textContent),'saldo '+t.textContent); });
   }},
+  {id:'tema',name:'Modo claro, escuro ou do sistema',desc:'Escolher a aparência em Mais',run:async()=>{
+    await step('Abrindo o app com dados de exemplo',()=>fresh());
+    await step('Indo em Mais → Aparência',async()=>{ await tap(byText('Mais','#tabbar button')); const b=await waitFor('#view [data-action=theme][data-v=dark]'); b.scrollIntoView({block:'center'}); await sleep(600); });
+    await step('Escolhendo Escuro: o app fica escuro',async()=>{ await tap(W().document.querySelector('#view [data-action=theme][data-v=dark]')); await sleep(700); expect(W().document.documentElement.dataset.theme==='dark','tema '+W().document.documentElement.dataset.theme); expect(W().getComputedStyle(W().document.body).backgroundColor==='rgb(0, 0, 0)','fundo '+W().getComputedStyle(W().document.body).backgroundColor); });
+    await step('Escolhendo Claro: o app fica claro',async()=>{ await tap(W().document.querySelector('#view [data-action=theme][data-v=light]')); await sleep(700); expect(W().document.documentElement.dataset.theme==='light','tema'); expect(W().getComputedStyle(W().document.body).backgroundColor!=='rgb(0, 0, 0)','fundo continua preto'); });
+    await step('Voltando para Sistema',async()=>{ await tap(W().document.querySelector('#view [data-action=theme][data-v=system]')); await sleep(700); expect(!W().document.documentElement.dataset.theme,'tema ficou fixo'); expect(W().document.querySelector('#view [data-action=theme][data-v=system]').classList.contains('on'),'botão Sistema não marcado'); });
+  }},
 ];
 
 function renderScen(){
