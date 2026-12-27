@@ -346,12 +346,42 @@ body:has(#pscreen) .backdrop{z-index:85}body:has(#pscreen) .sheet,body:has(#pscr
 .ppad button{width:76px;height:76px;border-radius:50%;background:var(--fill);font-size:30px;font-weight:400}
 .ppad button:active{background:var(--label3)}
 .plink{margin-top:26px;color:var(--blue);font-size:17px}
+
+/* ===== Computador (tela larga) ===== */
+.side-brand{display:none}
+@media (min-width:900px){
+  body{-webkit-user-select:text;user-select:text}
+  .tabbar{top:0;bottom:0;right:auto;width:232px;flex-direction:column;justify-content:flex-start;gap:4px;padding:22px 12px;border-top:0;border-right:.5px solid var(--sep);background:var(--card)}
+  .side-brand{display:block;font-size:17px;white-space:nowrap;font-weight:700;padding:4px 12px 18px}
+  .tabbar button{flex:none;flex-direction:row;gap:12px;font-size:15px;padding:10px 12px;border-radius:10px;color:var(--label2);justify-content:flex-start}
+  .tabbar button svg{width:22px;height:22px}
+  .tabbar button:hover{background:var(--fill)}
+  .tabbar button.on{background:var(--fill);color:var(--blue);font-weight:600}
+  #view{margin:0 0 0 232px;max-width:none;padding:24px 40px 60px}
+  #view>*{max-width:860px;margin-left:auto;margin-right:auto}
+  #view[data-tab=home]>*{max-width:1180px}
+  .home-top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+  .home-top .chips:first-child,.ht-b>.chips{margin-top:0!important}
+  .chips{flex-wrap:wrap;overflow:visible}
+  .home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;align-items:start}
+  .row:hover,.card[data-action]:hover,.tile:hover{filter:brightness(.97)}
+  :root[data-theme=dark] .row:hover{filter:brightness(1.15)}
+  .bot-fab{bottom:28px;right:28px}
+  .sheet{left:50%;right:auto;top:50%;bottom:auto;width:min(600px,calc(100vw - 280px));max-width:none;margin:0;height:min(86vh,820px);max-height:none;border-radius:16px;
+    opacity:0;pointer-events:none;transform:translate(-50%,-48%) scale(.97);transition:transform .25s ease,opacity .25s ease;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+  .sheet.show{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}
+  .sheet .grab{display:none}
+  .sheet header{padding-top:12px}
+  .actions{left:50%;right:auto;width:420px;bottom:auto;top:50%;margin:0;transform:translate(-50%,-40%);opacity:0;pointer-events:none;transition:transform .25s,opacity .25s}
+  .actions.show{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}
+}
 </style>
 </head>
 <body>
 <main id="view"></main>
 
 <nav class="tabbar" id="tabbar">
+  <div class="side-brand">💰 Minhas Finanças</div>
   <button data-tab="home" class="on">
     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2 2.6 11a1 1 0 0 0 1.3 1.5l.6-.5V19a2 2 0 0 0 2 2h3.5v-5.5h4V21h3.5a2 2 0 0 0 2-2v-7l.6.5a1 1 0 0 0 1.3-1.5L12 3.2Z"/></svg>
     Início</button>
@@ -522,7 +552,7 @@ function syncText(){
   return store.pending?'Salvando…':'☁️ Sincronizado com sua conta Claude';
 }
 function fromDocs(){
-  const docs={}; Object.entries(store.docs||{}).forEach(([K,v])=>{ const k=unpk(K); if(k) docs[k]=v; });
+  const docs={}; Object.entries(store.docs||{}).forEach(([K,v])=>{ const k=unpk(K); if(k) docs[k]=v&&JSON.parse(JSON.stringify(v)); });
   const core=docs.core||{};
   const next=Object.assign(blank(),{version:core.version||1,tags:core.tags||[],bills:core.bills||[],payments:core.payments||{},incomes:core.incomes||[],accounts:core.accounts||[],receipts:core.receipts||{},debts:core.debts||[],debtPlan:core.debtPlan||{monthly:0,strategy:'menor'},expenses:[]});
   if(docs.invest) next.invest={pots:docs.invest.pots||[],moves:docs.invest.moves||[]};
@@ -543,7 +573,7 @@ async function initCloud(){
       if(snap.empty&&snap.metadata.fromCache) return;
       if(!snap.metadata.fromCache) clearTimeout(timer);
       const first=!store.docs;
-      const docs={}; snap.docs.forEach(d=>{ const v=d.data(); if(v&&!v.deleted) docs[d.id]=v; });
+      const docs={}; snap.docs.forEach(d=>{ let v=d.data(); if(v&&!v.deleted){ try{ v=JSON.parse(JSON.stringify(v)); }catch(e){} docs[d.id]=v; } }); // a nuvem entrega objetos congelados: copia para poder editar
       store.docs=docs; store.last={}; Object.entries(docs).forEach(([k,v])=>{ store.last[k]=JSON.stringify(v); });
       // perfis: a nuvem manda; se ainda não existe lá, envia os deste aparelho
       if(docs.profiles&&Array.isArray(docs.profiles.list)&&docs.profiles.list.length){
@@ -673,6 +703,7 @@ function render(){
   if(ui.tab!==lastTab){ lastTab=ui.tab; view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); clearTimeout(render.t); render.t=setTimeout(()=>view.classList.remove('enter'),700); }
   const fab=$('#botFab'); if(fab){ if(!fab.firstChild) fab.innerHTML=botSVG(); fab.classList.toggle('hide',ui.tab==='home'||store.loading); }
   $$('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===ui.tab));
+  view.dataset.tab=ui.tab;
   ({home:renderHome,bills:renderBills,expenses:renderExpenses,tags:renderTags,debts:renderDebts,more:renderMore})[ui.tab]();
   $$('#tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===(ui.tab==='tags'?'more':ui.tab)));
 }
@@ -711,6 +742,7 @@ function renderHome(){
   const hello=(()=>{const h=new Date().getHours(); return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';})(), me=pfById(cur);
 
   view.innerHTML = header('Resumo',{plus:'add-menu',left:`<button class="pf-chip" data-action="${prof.list.length>1?'switch-profile':'profiles'}">${pfAvatar(me,30)}<span>${hello}${me.name?', '+esc(me.name):''} 👋</span></button>`}) + `
+  <div class="home-top"><div class="ht-a">
   ${db.accounts.length?(()=>{ const tb=totalBalance(), prev=tb+t.incPending-(t.billsTotal-t.billsPaid); return `<div class="hero">
     <div class="cap">Disponível em conta${db.accounts.length>1?' ('+db.accounts.length+' bancos)':''}</div>
     <div class="big num" style="margin-bottom:4px">${money(tb)}</div>
@@ -723,6 +755,7 @@ function renderHome(){
       <div class="col"><span>Variáveis</span><b class="num">${moneyShort(t.expTotal)}</b></div>
     </div>
   </div>
+  </div><div class="ht-b">
   ${db.accounts.length?accStrip():(!isEmpty&&!store.loading?`<button class="card pad" style="display:flex;gap:12px;align-items:center;width:100%;margin-top:12px;text-align:left" data-action="new-acc"><div class="avatar">🏦</div><div style="flex:1"><b style="font-size:16px">Adicione seu banco</b><div class="muted" style="font-size:13px">Para ver quanto você tem em conta, atualizado a cada gasto e pagamento.</div></div>${ICON.chev}</button>`:'')}
   ${INV().pots.length?investCard():''}
   ${store.loading?'':advisorCard()}
@@ -730,29 +763,32 @@ function renderHome(){
     <button class="tile" data-action="quick-exp"><div class="ic" style="background:${hexA('#FF9500',.15)}">💸</div><span>Gasto hoje</span><b class="num">${money(todayExp)}</b></button>
     <button class="tile" data-action="go" data-tab="bills"><div class="ic" style="background:${hexA(t.lateCount?'#FF3B30':'#34C759',.15)}">${t.lateCount?'⚠️':'📅'}</div><span>${t.lateCount?t.lateCount+' atrasada'+(t.lateCount>1?'s':''):'Contas pendentes'}</span><b class="num">${t.pendingCount}</b></button>
   </div>
+  </div></div>
   ${store.loading?`<div class="card" style="margin-top:22px"><div class="empty">Carregando seus dados…</div></div>`:''}
   ${isEmpty&&!store.loading?`<div class="card" style="margin-top:22px"><div class="empty"><div class="big">💰</div>
     Comece cadastrando suas <b>contas e prestações</b>, suas <b>receitas</b> e registre os <b>gastos do dia</b>.
     <button class="btn primary" data-action="add-menu">Adicionar</button>
     <button class="btn" data-action="load-demo">Ver com dados de exemplo</button></div></div>`:''}
-  ${t.bills.length?`<div class="section-title">Contas do mês</div>
+  <div class="home-grid">
+  ${t.bills.length?`<section><div class="section-title">Contas do mês</div>
   <div class="card pad" data-action="go" data-tab="bills">
     <div style="display:flex;justify-content:space-between;align-items:baseline"><b class="num" style="font-size:20px">${money(t.billsPaid)}</b><span class="muted num" style="font-size:15px">de ${money(t.billsTotal)}</span></div>
     <div class="progress"><i style="width:${pct}%"></i></div>
     <div class="muted" style="font-size:13px">${pct}% pago · ${t.pendingCount} pendente${t.pendingCount!==1?'s':''} · falta ${money(t.billsTotal-t.billsPaid)}</div>
-  </div>`:''}
-  ${upcoming.length?`<div class="section-title">Próximos vencimentos <a data-action="go" data-tab="bills">Ver todas</a></div>
-  <div class="card list">${upcoming.map(x=>billRow(x)).join('')}</div>`:''}
-  ${tagRows.length?`<div class="section-title">Para quem vai o dinheiro</div>
+  </div></section>`:''}
+  ${upcoming.length?`<section><div class="section-title">Próximos vencimentos <a data-action="go" data-tab="bills">Ver todas</a></div>
+  <div class="card list">${upcoming.map(x=>billRow(x)).join('')}</div></section>`:''}
+  ${tagRows.length?`<section><div class="section-title">Para quem vai o dinheiro</div>
   <div class="card list plain">${tagRows.map(r=>`<div class="row" ${r.tag?`data-action="tag-detail" data-id="${r.id}"`:''}>
     <div class="main"><div class="t" style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${r.tag?r.tag.color:'#8E8E93'}"></span>${r.tag?esc(r.tag.name):'Sem tag'}</div>
     <div class="bar"><i style="width:${r.total/maxTag*100}%;background:${r.tag?r.tag.color:'#8E8E93'}"></i></div></div>
-    <div class="v num">${money(r.total)}<small>${r.count} item${r.count>1?'s':''}</small></div></div>`).join('')}</div>`:''}
-  ${db.debts.length?(()=>{ const act=db.debts.filter(d=>effStatus(d)!=='quitada'); const tot=act.reduce((s,d)=>s+debtRemaining(d),0); return `<div class="section-title">Dívidas em negociação <a data-action="go" data-tab="debts">Ver painel</a></div>
+    <div class="v num">${money(r.total)}<small>${r.count} item${r.count>1?'s':''}</small></div></div>`).join('')}</div></section>`:''}
+  ${db.debts.length?(()=>{ const act=db.debts.filter(d=>effStatus(d)!=='quitada'); const tot=act.reduce((s,d)=>s+debtRemaining(d),0); return `<section><div class="section-title">Dívidas em negociação <a data-action="go" data-tab="debts">Ver painel</a></div>
   <div class="card pad" data-action="go" data-tab="debts" style="display:flex;justify-content:space-between;align-items:center"><div><b class="num" style="font-size:20px">${money(tot)}</b><div class="muted" style="font-size:13px">${act.length} em aberto · ${db.debts.length-act.length} quitada${db.debts.length-act.length!==1?'s':''}</div></div>${ICON.chev}</div>`; })():''}
-  ${t.exps.length?catBreakdown(t.exps):''}
-  ${t.incs.length?`<div class="section-title">Receitas <a data-action="go" data-tab="more">Gerenciar</a></div>
-  <div class="card list">${t.incs.map(i=>incRow(i)).join('')}</div>`:''}
+  ${t.exps.length?'<section>'+catBreakdown(t.exps)+'</section>':''}
+  ${t.incs.length?`<section><div class="section-title">Receitas <a data-action="go" data-tab="more">Gerenciar</a></div>
+  <div class="card list">${t.incs.map(i=>incRow(i)).join('')}</div></section>`:''}
+  </div>
   `;
 }
 function incRow(i,icon){
@@ -900,7 +936,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar dados deste perfil</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.3.3</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.4</p>`;
   deskButton();
 }
 
@@ -1793,7 +1829,7 @@ function profileForm(p,fromPicker){
       (async()=>{ try{
         const id=isNew?uid():p.id, data={name,color:f.elements.color.value,emoji:f.elements.emoji.value};
         if(pin) data.pin=await pinHash(id,pin); else if(f.elements.nopin&&f.elements.nopin.checked) data.pin=null;
-        if(isNew){ prof.list.push({id,pin:null,...data}); profPending.add(id); } else Object.assign(pfById(id),data);
+        if(isNew){ prof.list.push({id,pin:null,...data}); profPending.add(id); } else { const i=prof.list.findIndex(x=>x.id===id); prof.list=prof.list.slice(); prof.list[i]={...prof.list[i],...data}; }
         dbg('pf-local',{n:prof.list.length,pin:!!data.pin});
         const sync=saveProf();
         refreshProfilesSheet(); if(isNew&&fromPicker) showPicker();
