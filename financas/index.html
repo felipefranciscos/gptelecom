@@ -344,11 +344,18 @@ body:has(#pscreen) .backdrop{z-index:85}body:has(#pscreen) .sheet,body:has(#pscr
 @keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
 .ppad{display:grid;grid-template-columns:repeat(3,76px);gap:16px 26px}
 .ppad button{width:76px;height:76px;border-radius:50%;background:var(--fill);font-size:30px;font-weight:400}
-.ppad button:active{background:var(--label3)}
+.ppad button:active,.ppad button.pressed{background:var(--label3)}
 .plink{margin-top:26px;color:var(--blue);font-size:17px}
 
+
+/* celular: mantém a ordem original do Início */
+.home-top{display:flex;flex-direction:column}
+.ht-a,.ht-b{display:contents}
+.ht-a>.tiles{order:1}
 /* ===== Computador (tela larga) ===== */
 .side-brand{display:none}
+.kbd-hint{display:none}
+@media (hover:hover) and (pointer:fine){.kbd-hint{display:inline}}
 @media (min-width:900px){
   body{-webkit-user-select:text;user-select:text}
   .tabbar{top:0;bottom:0;right:auto;width:232px;flex-direction:column;justify-content:flex-start;gap:4px;padding:22px 12px;border-top:0;border-right:.5px solid var(--sep);background:var(--card)}
@@ -360,10 +367,17 @@ body:has(#pscreen) .backdrop{z-index:85}body:has(#pscreen) .sheet,body:has(#pscr
   #view{margin:0 0 0 232px;max-width:none;padding:24px 40px 60px}
   #view>*{max-width:860px;margin-left:auto;margin-right:auto}
   #view[data-tab=home]>*{max-width:1180px}
-  .home-top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
-  .home-top .chips:first-child,.ht-b>.chips{margin-top:0!important}
+  .ht-a,.ht-b{display:block}
+  .ht-a>.tiles{order:0}
+  .home-top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+  .ht-a>.tiles{margin-top:16px}
+  .ht-b>.chips:first-child{margin:0!important;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .ht-b>.chips:first-child>.tile{min-width:0!important}
+  .ht-b>*+*{margin-top:12px!important}
   .chips{flex-wrap:wrap;overflow:visible}
-  .home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;align-items:start}
+  .home-grid{columns:2;column-gap:24px;margin-top:8px}
+  .home-grid>section{break-inside:avoid;display:inline-block;width:100%;padding-bottom:2px}
+  .home-grid .section-title{margin-top:18px}
   .row:hover,.card[data-action]:hover,.tile:hover{filter:brightness(.97)}
   :root[data-theme=dark] .row:hover{filter:brightness(1.15)}
   .bot-fab{bottom:28px;right:28px}
@@ -755,14 +769,14 @@ function renderHome(){
       <div class="col"><span>Variáveis</span><b class="num">${moneyShort(t.expTotal)}</b></div>
     </div>
   </div>
-  </div><div class="ht-b">
-  ${db.accounts.length?accStrip():(!isEmpty&&!store.loading?`<button class="card pad" style="display:flex;gap:12px;align-items:center;width:100%;margin-top:12px;text-align:left" data-action="new-acc"><div class="avatar">🏦</div><div style="flex:1"><b style="font-size:16px">Adicione seu banco</b><div class="muted" style="font-size:13px">Para ver quanto você tem em conta, atualizado a cada gasto e pagamento.</div></div>${ICON.chev}</button>`:'')}
-  ${INV().pots.length?investCard():''}
-  ${store.loading?'':advisorCard()}
   <div class="tiles">
     <button class="tile" data-action="quick-exp"><div class="ic" style="background:${hexA('#FF9500',.15)}">💸</div><span>Gasto hoje</span><b class="num">${money(todayExp)}</b></button>
     <button class="tile" data-action="go" data-tab="bills"><div class="ic" style="background:${hexA(t.lateCount?'#FF3B30':'#34C759',.15)}">${t.lateCount?'⚠️':'📅'}</div><span>${t.lateCount?t.lateCount+' atrasada'+(t.lateCount>1?'s':''):'Contas pendentes'}</span><b class="num">${t.pendingCount}</b></button>
   </div>
+  </div><div class="ht-b">
+  ${db.accounts.length?accStrip():(!isEmpty&&!store.loading?`<button class="card pad" style="display:flex;gap:12px;align-items:center;width:100%;margin-top:12px;text-align:left" data-action="new-acc"><div class="avatar">🏦</div><div style="flex:1"><b style="font-size:16px">Adicione seu banco</b><div class="muted" style="font-size:13px">Para ver quanto você tem em conta, atualizado a cada gasto e pagamento.</div></div>${ICON.chev}</button>`:'')}
+  ${INV().pots.length?investCard():''}
+  ${store.loading?'':advisorCard()}
   </div></div>
   ${store.loading?`<div class="card" style="margin-top:22px"><div class="empty">Carregando seus dados…</div></div>`:''}
   ${isEmpty&&!store.loading?`<div class="card" style="margin-top:22px"><div class="empty"><div class="big">💰</div>
@@ -1786,21 +1800,34 @@ function pinPad(p,{title,onOk,onBack}={}){
   const el=$('#pscreen')||(()=>{ const d=document.createElement('div'); d.id='pscreen'; d.className='pscreen show'; document.body.append(d); return d; })();
   el.dataset.pin='1'; let val='';
   const keys=['1','2','3','4','5','6','7','8','9','','0','⌫'];
-  el.innerHTML=`<div class="pwrap">${pfAvatar(p,84)}<h1 style="margin-top:12px">${esc(title||pfName(p))}</h1><p class="hint" style="text-align:center;margin:0 0 18px">Digite a senha de 4 números</p>
+  el.innerHTML=`<div class="pwrap">${pfAvatar(p,84)}<h1 style="margin-top:12px">${esc(title||pfName(p))}</h1><p class="hint" style="text-align:center;margin:0 0 18px">Digite a senha de 4 números<span class="kbd-hint"> · pode usar o teclado</span></p>
     <div class="pdots">${'<i></i>'.repeat(4)}</div>
     <div class="ppad">${keys.map(k=>k?`<button data-k="${k}">${k}</button>`:'<span></span>').join('')}</div>
     <button class="plink" data-back="1">Voltar</button></div>`;
   const dots=$$('.pdots i',el), upd=()=>dots.forEach((d,i)=>d.classList.toggle('on',i<val.length));
   const back=()=>{ delete el.dataset.pin; if(onBack) onBack(); else showPicker(); };
-  el.onclick=async e=>{
-    if(e.target.closest('[data-back]')) return back();
-    const k=e.target.closest('[data-k]'); if(!k) return; const v=k.dataset.k;
+  const press=async v=>{
     if(v==='⌫'){ val=val.slice(0,-1); upd(); return; } if(val.length>=4) return; val+=v; upd();
     if(val.length===4){
       if(await pinHash(p.id,val)===p.pin){ delete el.dataset.pin; if(onOk){ onOk(); } else enterProfile(p.id); }
       else { const box=$('.pdots',el); box.classList.add('shake'); if(navigator.vibrate) navigator.vibrate([30,40,30]); setTimeout(()=>{ box.classList.remove('shake'); val=''; upd(); },450); }
     }
   };
+  el.onclick=e=>{
+    if(e.target.closest('[data-back]')) return back();
+    const k=e.target.closest('[data-k]'); if(k) press(k.dataset.k);
+  };
+  // teclado do computador (números de cima ou teclado numérico, Backspace, Esc)
+  if(window.__pinKey) document.removeEventListener('keydown',window.__pinKey);
+  window.__pinKey=e=>{
+    if(!el.isConnected||!el.dataset.pin){ document.removeEventListener('keydown',window.__pinKey); window.__pinKey=null; return; }
+    const d=/^[0-9]$/.test(e.key)?e.key:(/^Numpad[0-9]$/.test(e.code)?e.code.slice(6):null);
+    if(d){ e.preventDefault(); flash(d); press(d); }
+    else if(e.key==='Backspace'||e.key==='Delete'){ e.preventDefault(); flash('⌫'); press('⌫'); }
+    else if(e.key==='Escape'){ e.preventDefault(); back(); }
+  };
+  const flash=k=>{ const b=el.querySelector(`[data-k="${k}"]`); if(b){ b.classList.add('pressed'); setTimeout(()=>b.classList.remove('pressed'),120); } };
+  document.addEventListener('keydown',window.__pinKey);
 }
 function profileForm(p,fromPicker){
   const isNew=!p; p=p||{name:'',color:COLORS[prof.list.length%COLORS.length],emoji:'',pin:null};
