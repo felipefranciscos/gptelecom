@@ -489,12 +489,19 @@ function save(){
     const K=pk(k), j=JSON.stringify(v); if(store.last[K]===j) continue; store.last[K]=j; queueWrite(K,v);
   }
 }
+// Diagnóstico: guarda os últimos eventos de perfil/erros e manda para a nuvem (doc "debug"), para descobrir falhas no iPhone.
+const DBG=[]; let dbgT=null;
+function dbg(ev,info){ try{ DBG.push({t:new Date().toISOString(),ev,v:(document.body.innerHTML.match(/Minhas Finanças · (v[\d.]+)/)||[])[1]||'',info:info===undefined?null:JSON.parse(JSON.stringify(info))}); if(DBG.length>40) DBG.shift();
+  clearTimeout(dbgT); dbgT=setTimeout(()=>{ try{ if(store.mode==='cloud'&&store.db) store.db.collection('data/users/'+store.uid).doc('debug').set({log:DBG.slice(),ua:navigator.userAgent.slice(0,160),mode:store.mode}).catch(()=>{}); }catch(e){} },300); }catch(e){} }
+window.addEventListener('error',e=>dbg('js-error',{msg:String(e.message).slice(0,200),line:e.lineno}));
+window.addEventListener('unhandledrejection',e=>dbg('promise-error',{msg:String(e.reason&&(e.reason.code||e.reason.message)||e.reason).slice(0,200)}));
 const profPending=new Set(); // perfis criados aqui que a nuvem ainda não confirmou
 function saveProf(){
   try{ localStorage.setItem(PROF_KEY, JSON.stringify(prof)); }catch(e){}
   if(store.mode!=='cloud') return Promise.resolve(true); const v={list:prof.list}, j=JSON.stringify(v);
   if(store.last.profiles===j) return Promise.resolve(true);
-  store.last.profiles=j; return queueWrite('profiles',v);
+  store.last.profiles=j; dbg('prof-write',{n:prof.list.length,pending:store.pending});
+  return queueWrite('profiles',v).then(ok=>{ dbg('prof-write-done',{ok,err:ok?null:store.lastError}); return ok; });
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function queueWrite(k,v){
@@ -529,7 +536,7 @@ async function initCloud(){
     store.downloads=dl; store.desktop=desk; store.sample=smp; if(smp&&(ui.tab==='debts')) render();
     const id=cdb&&user?await user.id():null;
     if(!id){ store.loading=false; render(); return; }
-    store.db=cdb; store.uid=id; store.mode='cloud';
+    store.db=cdb; store.uid=id; store.mode='cloud'; dbg('cloud-on',{cur,profs:prof.list.length});
     const timer=setTimeout(()=>{ if(store.loading){ store.loading=false; render(); toast('Ainda não consegui carregar seus dados'); } },10000);
     cdb.collection('data/users/'+id).onSnapshot(snap=>{
       if(snap.metadata.hasPendingWrites||store.pending) return;
@@ -542,6 +549,7 @@ async function initCloud(){
       if(docs.profiles&&Array.isArray(docs.profiles.list)&&docs.profiles.list.length){
         const cloudIds=new Set(docs.profiles.list.map(x=>x.id)); [...profPending].forEach(id=>{ if(cloudIds.has(id)) profPending.delete(id); });
         const keep=prof.list.filter(x=>profPending.has(x.id));
+        if(docs.profiles.list.length+keep.length<prof.list.length) dbg('prof-shrink',{local:prof.list.length,cloud:docs.profiles.list.length,keep:keep.length});
         prof={list:[...docs.profiles.list,...keep]}; try{ localStorage.setItem(PROF_KEY, JSON.stringify(prof)); }catch(e){}
         if(keep.length) setTimeout(()=>saveProf(),400);
         if(cur&&!pfById(cur)){ cur=null; curSrc=null; }
@@ -892,7 +900,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar dados deste perfil</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.3.2</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.3.3</p>`;
   deskButton();
 }
 
@@ -1781,10 +1789,12 @@ function profileForm(p,fromPicker){
       const f=$('form',sh), name=f.elements.name.value.trim(), pin=f.elements.pin.value.trim();
       if(!name){ toast('Informe o nome'); return false; }
       if(pin&&!/^\d{4}$/.test(pin)){ toast('A senha precisa ter 4 números'); return false; }
+      dbg('pf-save',{isNew,hasPin:!!pin,fromPicker:!!fromPicker,mode:store.mode,cur});
       (async()=>{ try{
         const id=isNew?uid():p.id, data={name,color:f.elements.color.value,emoji:f.elements.emoji.value};
         if(pin) data.pin=await pinHash(id,pin); else if(f.elements.nopin&&f.elements.nopin.checked) data.pin=null;
         if(isNew){ prof.list.push({id,pin:null,...data}); profPending.add(id); } else Object.assign(pfById(id),data);
+        dbg('pf-local',{n:prof.list.length,pin:!!data.pin});
         const sync=saveProf();
         refreshProfilesSheet(); if(isNew&&fromPicker) showPicker();
         try{ if(cur) render(); }catch(e){ console.error(e); }
@@ -1792,7 +1802,7 @@ function profileForm(p,fromPicker){
         if(!ok) toast('Perfil salvo só neste aparelho por enquanto. Vou tentar de novo.',4000);
         else if(isNew&&!fromPicker) toast('Perfil "'+name+'" criado. Toque em Trocar de perfil para entrar nele.',3500);
         else if(!isNew) toast('Perfil atualizado');
-      }catch(e){ console.error(e); toast('Erro ao salvar o perfil: '+String(e&&e.message||e).slice(0,80),5000); } })();
+      }catch(e){ console.error(e); dbg('pf-error',{msg:String(e&&e.message||e).slice(0,200)}); toast('Erro ao salvar o perfil: '+String(e&&e.message||e).slice(0,80),5000); } })();
     }});
 }
 function deleteProfile(id){
