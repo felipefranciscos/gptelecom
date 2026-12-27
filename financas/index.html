@@ -235,8 +235,9 @@ h1.large{font-size:34px;font-weight:700;letter-spacing:.37px;margin:2px 0 10px}
 .actions button.cancel{font-weight:600}
 .actions button.danger{color:var(--red)}
 #toast{position:fixed;left:50%;top:calc(var(--sat) + 64px);transform:translate(-50%,-150%);z-index:60;background:var(--card);color:var(--label);
-  padding:10px 18px;border-radius:99px;font-size:15px;font-weight:500;box-shadow:0 8px 30px rgba(0,0,0,.18);transition:transform .35s cubic-bezier(.2,.9,.3,1);width:max-content;max-width:calc(100% - 32px);text-align:center;border-radius:18px}
-#toast.show{transform:translate(-50%,0)}
+  padding:10px 18px;border-radius:99px;font-size:15px;font-weight:500;box-shadow:0 8px 30px rgba(0,0,0,.18);transition:transform .35s cubic-bezier(.2,.9,.3,1),opacity .25s;width:max-content;max-width:calc(100% - 32px);text-align:center;border-radius:18px}
+#toast{opacity:0;pointer-events:none}
+#toast.show{transform:translate(-50%,0);opacity:1}
 
 /* ============ Assessor animado ============ */
 .bot{position:relative;width:64px;height:64px;flex:none;animation:botFloat 3.6s ease-in-out infinite}
@@ -354,6 +355,7 @@ body:has(#pscreen) .backdrop{z-index:85}body:has(#pscreen) .sheet,body:has(#pscr
 .ht-a>.tiles{order:1}
 /* ===== Computador (tela larga) ===== */
 .side-brand{display:none}
+.desk-only{display:none}
 .kbd-hint{display:none}
 @media (hover:hover) and (pointer:fine){.kbd-hint{display:inline}}
 @media (min-width:900px){
@@ -365,8 +367,28 @@ body:has(#pscreen) .backdrop{z-index:85}body:has(#pscreen) .sheet,body:has(#pscr
   .tabbar button:hover{background:var(--fill)}
   .tabbar button.on{background:var(--fill);color:var(--blue);font-weight:600}
   #view{margin:0 0 0 232px;max-width:none;padding:24px 40px 60px}
-  #view>*{max-width:860px;margin-left:auto;margin-right:auto}
-  #view[data-tab=home]>*{max-width:1180px}
+  #view>*{max-width:1200px;margin-left:auto!important;margin-right:auto!important}
+  #view[data-tab=more]>*,#view[data-tab=tags]>*{max-width:900px}
+  .page-head{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"left left left" "title month plus";align-items:center;gap:4px 16px;margin-bottom:22px}
+  .page-head .nav-top{display:contents}
+  .page-head .left{grid-area:left}
+  .page-head .left:empty{display:none}
+  .page-head h1.large{grid-area:title;font-size:30px;margin:0}
+  .page-head .month{grid-area:month;width:340px;margin:0}
+  .page-head .icon-btn{grid-area:plus;width:auto;height:40px;border-radius:10px;padding:0 16px;gap:6px;display:flex;background:var(--blue);color:#fff;font-weight:600;font-size:15px}
+  .page-head .icon-btn::after{content:"Adicionar"}
+  .page-head .icon-btn svg{width:16px;height:16px}
+  .page-head .nav-top>span:not(.left){display:none}
+  .split{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;align-items:start}
+  .split>.main-col{grid-column:1;grid-row:1;min-width:0}
+  .split>.side{grid-column:2;grid-row:1;position:sticky;top:24px}
+  .split>.side>.section-title:first-child,.split>.main-col>.section-title:first-child{margin-top:0}
+  .side .chips{margin:12px 0 0;padding:0}
+  .desk-only{display:block}
+  .swipe-hint{display:none}
+  .empty .btn{max-width:320px;margin-left:auto;margin-right:auto}
+  .row{min-height:58px}
+  .card.list .row:hover{background:var(--fill);filter:none}
   .ht-a,.ht-b{display:block}
   .ht-a>.tiles{order:0}
   .home-top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
@@ -704,11 +726,11 @@ function tagTotals(ym){
 /* ============ Render ============ */
 const view = $('#view');
 function header(title, {plus, month=true, left=''}={}){
-  return `<div class="nav-top"><span class="left">${left}</span>${plus?`<button class="icon-btn" data-action="${plus}" aria-label="Adicionar">${ICON.plus}</button>`:'<span></span>'}</div>
+  return `<div class="page-head"><div class="nav-top"><span class="left">${left}</span>${plus?`<button class="icon-btn" data-action="${plus}" aria-label="Adicionar">${ICON.plus}</button>`:'<span></span>'}</div>
   <h1 class="large">${title}</h1>
   ${month?`<div class="month"><button data-action="month" data-d="-1" aria-label="Mês anterior">${ICON.left}</button>
     <div class="lbl" data-action="month-today">${monthLabel(ui.month)}${ui.month!==thisMonth()?'<small>Voltar para o mês atual</small>':''}</div>
-    <button data-action="month" data-d="1" aria-label="Próximo mês">${ICON.right}</button></div>`:''}`;
+    <button data-action="month" data-d="1" aria-label="Próximo mês">${ICON.right}</button></div>`:''}</div>`;
 }
 let lastTab=null;
 function render(){
@@ -841,18 +863,19 @@ function renderBills(){
   const shown = ui.billFilter==='pending'?list.filter(x=>!x.paid): ui.billFilter==='paid'?list.filter(x=>x.paid):list;
   const sum=shown.reduce((s,x)=>s+x.amount,0);
   const usedTags=db.tags.filter(tg=>t.bills.some(x=>(x.b.tags||[]).includes(tg.id)));
-  view.innerHTML = header('Contas',{plus:'new-bill'}) + `
+  view.innerHTML = header('Contas',{plus:'new-bill'}) + `<div class="split"><div class="main-col">
   <div class="seg">${[['pending','Pendentes ('+list.filter(x=>!x.paid).length+')'],['paid','Pagas ('+list.filter(x=>x.paid).length+')'],['all','Todas']].map(([k,l])=>`<button class="${ui.billFilter===k?'on':''}" data-action="bill-filter" data-v="${k}">${l}</button>`).join('')}</div>
   ${usedTags.length?`<div class="chips"><button class="chip ${!ui.billTag?'on':''}" data-action="bill-tag" data-v="">Todas as tags</button>${usedTags.map(tg=>`<button class="chip ${ui.billTag===tg.id?'on':''}" data-action="bill-tag" data-v="${tg.id}"><span class="dot" style="background:${tg.color}"></span>${esc(tg.name)}</button>`).join('')}</div>`:''}
   ${shown.length?`<div class="summary-line"><span>${shown.length} conta${shown.length>1?'s':''}</span><span class="num">Total ${money(sum)}</span></div>
   ${swipeHint()}<div class="card list">${shown.map(x=>billRow(x)).join('')}</div>`
   :`<div class="card"><div class="empty"><div class="big">${t.bills.length?'🎉':'🗓️'}</div>${t.bills.length?(ui.billFilter==='pending'?'Tudo pago neste mês!':'Nada por aqui.'):'Nenhuma conta ou prestação neste mês.'}
     ${!t.bills.length?'<button class="btn primary" data-action="new-bill">Cadastrar conta</button>':''}</div></div>`}
+  </div><aside class="side">
   ${t.bills.length?`<div class="section-title">Resumo do mês</div><div class="card"><div class="stat-grid">
     <div><span>Total</span><b class="num">${money(t.billsTotal)}</b></div><div><span>Pago</span><b class="num green">${money(t.billsPaid)}</b></div>
     <div><span>Falta pagar</span><b class="num ${t.lateCount?'red':''}">${money(t.billsTotal-t.billsPaid)}</b></div><div><span>Parceladas</span><b class="num">${t.bills.filter(x=>x.b.type==='parcelada').length}</b></div>
   </div></div>`:''}
-  ${endingSoon()}`;
+  ${endingSoon()}</aside></div>`;
 }
 function endingSoon(){
   const rows=db.bills.filter(b=>b.type==='parcelada').map(b=>{const o=billOccurrence(b,ui.month); return o?{b,left:o.of-o.n,end:addMonths(b.start,b.installments-1)}:null;}).filter(r=>r&&r.left<=2).sort((a,b)=>a.left-b.left);
@@ -869,7 +892,7 @@ function renderExpenses(){
   const todayT=db.expenses.filter(e=>e.date===today()).reduce((s,e)=>s+e.amount,0);
   const groups={}; exps.forEach(e=>{(groups[e.date]=groups[e.date]||[]).push(e);});
   const usedTags=db.tags.filter(tg=>expensesForMonth(ui.month).some(e=>(e.tags||[]).includes(tg.id)));
-  view.innerHTML = header('Despesas',{plus:'new-exp'}) + `
+  view.innerHTML = header('Despesas',{plus:'new-exp'}) + `<div class="split"><aside class="side">
   <div class="card"><div class="stat-grid">
     <div><span>${isCur?'Hoje':'Média/dia'}</span><b class="num">${money(isCur?todayT:total/days)}</b></div>
     <div><span>No mês</span><b class="num">${money(total)}</b></div>
@@ -878,9 +901,11 @@ function renderExpenses(){
   </div></div>
   <button class="btn primary" style="margin:12px 0 4px" data-action="new-exp">＋ Registrar gasto</button>
   ${usedTags.length?`<div class="chips" style="margin-top:10px"><button class="chip ${!ui.expTag?'on':''}" data-action="exp-tag" data-v="">Todas</button>${usedTags.map(tg=>`<button class="chip ${ui.expTag===tg.id?'on':''}" data-action="exp-tag" data-v="${tg.id}"><span class="dot" style="background:${tg.color}"></span>${esc(tg.name)}</button>`).join('')}</div>`:''}
+  ${exps.length?'<div class="desk-only">'+catBreakdown(exps)+'</div>':''}
+  </aside><div class="main-col">
   ${Object.keys(groups).length?Object.entries(groups).map(([d,list])=>`<div class="section-title"><span>${dayLabel(d)}</span><span class="num">${money(list.reduce((s,e)=>s+e.amount,0))}</span></div>
     <div class="card list">${list.map(expRow).join('')}</div>`).join('')
-  :`<div class="card" style="margin-top:12px"><div class="empty"><div class="big">🧾</div>Nenhum gasto variável registrado em ${monthLabel(ui.month).toLowerCase()}.</div></div>`}`;
+  :`<div class="card" style="margin-top:12px"><div class="empty"><div class="big">🧾</div>Nenhum gasto variável registrado em ${monthLabel(ui.month).toLowerCase()}.</div></div>`}</div></div>`;
 }
 
 function renderTags(){
@@ -950,7 +975,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar dados deste perfil</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.4</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.5</p>`;
   deskButton();
 }
 
