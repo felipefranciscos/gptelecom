@@ -6,3 +6,5 @@ widget-financas/review.json
 widget-financas/.*
 widget-financas/*.svg
 widget-financas/kept/
+financas/*.png
+financas/*.mp4
