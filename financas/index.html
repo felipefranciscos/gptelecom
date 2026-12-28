@@ -369,6 +369,28 @@ body:has(#pscreen) .backdrop{z-index:85}body:has(#pscreen) .sheet,body:has(#pscr
 .htl .now b{font-size:15px}
 .htl-line{flex:1;height:2px;background:rgba(255,255,255,.6);border-radius:2px;min-width:10px}
 .htl-line.dot{background:none;border-top:2px dotted rgba(255,255,255,.6);height:0}
+
+/* Documentos no assessor */
+.chat-input .attach{width:40px;height:40px;border-radius:50%;background:var(--card);font-size:18px;flex:none;color:inherit}
+.chat-input .send:disabled{opacity:.4}
+.sheet.drop .body{outline:3px dashed var(--blue);outline-offset:-8px}
+.doc-det{margin-top:8px}.doc-det summary{color:var(--blue);cursor:pointer;font-size:14px}
+.doc-l{display:grid;grid-template-columns:1fr auto;gap:0 8px;font-size:13px;padding:6px 0;border-top:.5px solid var(--sep)}
+.doc-l small{grid-column:1/-1;color:var(--label2)}
+.doc-topics{margin:10px 0;display:grid;gap:4px}.doc-topics>div{display:flex;justify-content:space-between;gap:10px;font-size:14px;background:var(--fill);padding:6px 10px;border-radius:10px}
+.bubble.doc-card{width:100%;max-width:100%;white-space:normal}
+.doc-topic{font-size:12px;font-weight:700;color:var(--purple);text-transform:uppercase;letter-spacing:.3px;margin-bottom:6px}
+.doc-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.doc-head>div{min-width:0}.doc-head b{display:block;font-size:16px}.doc-head span{font-size:12px;color:var(--label2)}
+.doc-q{font-size:14px;margin:10px 0 6px;color:var(--label2)}
+.doc-cats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.doc-cats .chip{font-size:13px;padding:5px 10px;background:var(--fill)}
+.doc-cats .chip.on{background:var(--blue);color:#fff}
+.doc-acc,.doc-bill{width:100%;font:inherit;font-size:15px;padding:9px 10px;border-radius:10px;border:0;background:var(--fill);color:var(--label);margin-bottom:8px}
+.doc-row{display:flex;gap:8px;align-items:flex-start;margin-top:4px}.doc-row select{flex:1}
+.doc-btn{display:block;width:100%;text-align:center;padding:10px;border-radius:12px;background:var(--fill);color:var(--blue);font-size:15px;font-weight:600;margin-top:6px}
+.doc-row .doc-btn{width:auto;margin:0;white-space:nowrap}
+.doc-btn.pri{background:var(--blue);color:#fff}.doc-btn.ghost{background:none;color:var(--label2);font-weight:500}
+.doc-card.answered{opacity:.85}.doc-ok{margin-top:8px;font-size:14px;font-weight:600;color:var(--green)}
 /* ===== Computador (tela larga) ===== */
 .side-brand{display:none}
 .desk-only{display:none}
@@ -1164,7 +1186,7 @@ function renderMore(){
 
   <div class="section-title">Zona de perigo</div>
   <button class="btn danger" data-action="reset">Apagar dados deste perfil</button>
-  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.7</p>`;
+  <p class="hint" style="margin:14px 0 0;text-align:center">Minhas Finanças · v2.8</p>`;
   deskButton();
 }
 
@@ -1870,6 +1892,128 @@ function localTips(){
   tips.push('Em cada contato, anote o protocolo e o nome do atendente em "Registrar contato". Só pague com o acordo por escrito (e-mail, app ou boleto oficial do credor).');
   return tips;
 }
+
+/* ============ Leitura de extratos, faturas e boletos (assessor) ============ */
+const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
+let pdfjsP=null;
+function loadPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(pdfjsP) return pdfjsP;
+  const add=src=>new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src=src; sc.onload=ok; sc.onerror=()=>no(new Error('Não consegui carregar o leitor de PDF')); document.head.append(sc); });
+  pdfjsP=add(PDFJS+'pdf.min.js').then(()=>add(PDFJS+'pdf.worker.min.js')).then(()=>{ window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js'; return window.pdfjsLib; }).catch(e=>{ pdfjsP=null; throw e; });
+  return pdfjsP;
+}
+async function readPdf(file){
+  const lib=await loadPdfJs(); const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  const n=Math.min(pdf.numPages,15), lines=[], images=[];
+  for(let i=1;i<=n;i++){
+    const pg=await pdf.getPage(i), tc=await pg.getTextContent(), rows=new Map();
+    tc.items.forEach(it=>{ if(!it.str||!it.str.trim()) return; const y=Math.round(it.transform[5]/3)*3; if(!rows.has(y)) rows.set(y,[]); rows.get(y).push([it.transform[4],it.str]); });
+    [...rows.entries()].sort((a,b)=>b[0]-a[0]).forEach(([,r])=>lines.push(r.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('  ').replace(/\s{3,}/g,'  ')));
+    lines.push('--- fim da página '+i+' ---');
+  }
+  let text=lines.join('\n');
+  if(text.replace(/--- fim da página \d+ ---/g,'').trim().length<60){ // PDF escaneado: manda como imagem
+    text=''; for(let i=1;i<=Math.min(pdf.numPages,4);i++){ const pg=await pdf.getPage(i), vp=pg.getViewport({scale:1.6}), c=document.createElement('canvas'); c.width=vp.width; c.height=vp.height; await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise; images.push(await new Promise(r=>c.toBlob(r,'image/jpeg',.85))); }
+  }
+  return {text,images,pages:pdf.numPages};
+}
+const DOC_RULES=`Você lê documentos financeiros brasileiros (extrato de conta, fatura de cartão de crédito, boleto, comprovante) e devolve SOMENTE JSON, sem texto fora dele, neste formato:
+{"tipo":"extrato"|"fatura"|"boleto"|"comprovante"|"outro","banco":"nome do banco/emissor ou vazio","periodo":"texto curto","itens":[{"data":"AAAA-MM-DD","descricao":"texto curto e legível","valor":12.34,"sentido":"saida"|"entrada","categoria":"<id>","topico":"<grupo curto>"}]}
+Regras:
+- Liste cada lançamento/compra/transação uma vez. NÃO liste linhas de saldo (saldo anterior, saldo do dia, saldo final), totais, limites, juros futuros, pagamento mínimo nem resumos.
+- valor é sempre positivo; use "sentido" para dizer se saiu ou entrou dinheiro. Em fatura de cartão, compras são "saida"; pagamentos da fatura anterior e estornos são "entrada".
+- Boleto: um item só, com data = vencimento, descricao = beneficiário + o que é, valor = valor do documento.
+- Datas sem ano: deduza o ano pelo período do documento. Se não der, use o ano atual.
+- Parcelas de compras (ex.: 03/10) mantenha na descrição.
+- categoria: um destes ids: ${CATS.map(c=>c[0]+' ('+c[1]+')').join(', ')}. Pix/TED recebidos e salário: use "outros".
+- topico: agrupe em poucos grupos curtos em português, como "Comida e delivery", "Mercado", "Transporte", "Pix enviados", "Pix recebidos", "Salário", "Contas da casa", "Assinaturas", "Compras", "Saúde", "Tarifas e juros", "Transferências", "Pagamento de fatura", "Outros".
+- Ignore números de cartão, agência, conta, CPF e códigos de barras: nunca os repita.`;
+async function analyzeDoc(file,onStep){
+  let text='', images=[];
+  if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name)){ onStep('Lendo o PDF…'); const r=await readPdf(file); text=r.text; images=r.images; }
+  else if(/^image\//.test(file.type)) images=[file];
+  else if(/text|csv/.test(file.type)||/\.(txt|csv)$/i.test(file.name)) text=await file.text();
+  else throw new Error('Envie um PDF, uma foto ou um print do documento.');
+  if(images.length){ let ok=false; try{ ok=!!(store.sample.limits&&(await store.sample.limits()).images); }catch(e){} if(!ok) throw new Error(text?'':'Este documento é uma imagem e o assessor não consegue ler imagens agora. Tente o PDF original do banco.'); }
+  onStep('Separando os lançamentos…');
+  const ask=DOC_RULES+`\n\nHoje é ${today()}. Bancos cadastrados no app: ${db.accounts.map(a=>a.name).join(', ')||'nenhum'}.\n\n`+(text?'DOCUMENTO (texto extraído):\n'+text.slice(0,90000):'DOCUMENTO: veja as imagens anexadas.');
+  const run=()=>store.sample.json?store.sample.json(ask,{images:images.length?images:undefined}):store.sample(ask,{images:images.length?images:undefined}).then(r=>JSON.parse(String(r.text).replace(/^[^{]*/,'').replace(/[^}]*$/,'')));
+  const out=await run();
+  const items=(out&&Array.isArray(out.itens)?out.itens:[]).map((x,i)=>({i,date:/^\d{4}-\d{2}-\d{2}$/.test(x.data)?x.data:today(),desc:String(x.descricao||'Lançamento').slice(0,80),amount:Math.round(Math.abs(+x.valor||0)*100)/100,dir:x.sentido==='entrada'?'in':'out',cat:CAT[x.categoria]?x.categoria:'outros',topic:String(x.topico||'Outros').slice(0,40)})).filter(x=>x.amount>0);
+  return {tipo:out&&out.tipo||'outro',banco:out&&out.banco||'',periodo:out&&out.periodo||'',items};
+}
+const dDiff=(a,b)=>Math.abs((new Date(a+'T12:00')-new Date(b+'T12:00'))/864e5);
+function matchDoc(items){
+  const usedE=new Set(), usedP=new Set(), usedR=new Set();
+  return items.map(it=>{
+    if(it.dir==='out'){
+      const e=db.expenses.find(e=>!usedE.has(e.id)&&Math.abs(e.amount-it.amount)<.01&&dDiff(e.date,it.date)<=3); if(e){ usedE.add(e.id); return {...it,done:{kind:'exp',label:e.desc||CAT[e.category].name}}; }
+      const p=Object.entries(db.payments).find(([k,p])=>!usedP.has(k)&&Math.abs((p.amount||0)-it.amount)<.01&&dDiff(String(p.at).slice(0,10),it.date)<=6); if(p){ usedP.add(p[0]); const b=db.bills.find(x=>x.id===p[0].split('|')[0]); return {...it,done:{kind:'bill',label:b?b.name:'Conta paga'}}; }
+      const ym=it.date.slice(0,7), bill=billsForMonth(ym).find(x=>!x.paid&&Math.abs(x.amount-it.amount)<.01); return {...it,sugBill:bill?{id:bill.b.id,ym,name:bill.b.name}:null};
+    }
+    const r=Object.entries(db.receipts).find(([k,r])=>!usedR.has(k)&&Math.abs((r.amount||0)-it.amount)<.01&&dDiff(String(r.at).slice(0,10),it.date)<=6); if(r){ usedR.add(r[0]); const inc=db.incomes.find(x=>x.id===r[0].split('|')[0]); return {...it,done:{kind:'inc',label:inc?inc.name:'Receita'}}; }
+    const ym=it.date.slice(0,7), inc=incomesForMonth(ym).find(i=>!db.receipts[i.id+'|'+ym]&&Math.abs(i.amount-it.amount)<.01); return {...it,sugInc:inc?{id:inc.id,ym,name:inc.name}:null};
+  });
+}
+function docAccount(banco){ if(!banco) return null; const n=norm(banco); const a=db.accounts.find(a=>norm(a.name).includes(n)||n.includes(norm(a.name))||(bankOf(a.name)&&bankOf(a.name)===bankOf(banco))); return a?a.id:null; }
+// Revisão linha por linha dentro da conversa
+function startDocReview(sh,res,fileName,addBubble,scroll){
+  const rows=matchDoc(res.items), done=rows.filter(r=>r.done), todo=rows.filter(r=>!r.done);
+  const isCard=res.tipo==='fatura', acc0=isCard?'':(docAccount(res.banco)||'');
+  const sum=a=>a.reduce((s,x)=>s+(x.dir==='in'?x.amount:-x.amount),0);
+  const groups={}; todo.forEach(r=>{ (groups[r.topic]=groups[r.topic]||[]).push(r); });
+  const tipoTxt={extrato:'extrato da conta',fatura:'fatura do cartão',boleto:'boleto',comprovante:'comprovante'}[res.tipo]||'documento';
+  const intro=addBubble('assistant','');
+  intro.innerHTML=`<b>Li o ${tipoTxt}${res.banco?' · '+esc(res.banco):''}</b>${res.periodo?' ('+esc(res.periodo)+')':''}: ${rows.length} lançamento${rows.length!==1?'s':''}.<br>
+    ✅ <b>${done.length}</b> já ${done.length===1?'está lançado':'estão lançados'} no app · 🆕 <b>${todo.length}</b> ainda não ${todo.length===1?'foi lançado':'foram lançados'}.
+    ${done.length?`<details class="doc-det"><summary>Ver os que já estão no app</summary>${done.map(r=>`<div class="doc-l"><span>${fmtD(r.date)} · ${esc(r.desc)}</span><b class="num ${r.dir==='in'?'green':''}">${r.dir==='in'?'+':'−'}${money(r.amount)}</b><small>= ${esc(r.done.label)}</small></div>`).join('')}</details>`:''}
+    ${todo.length?`<div class="doc-topics">${Object.entries(groups).map(([t,l])=>`<div><span>${esc(t)}</span><b class="num">${l.length} · ${money(Math.abs(sum(l)))}</b></div>`).join('')}</div>Vou te perguntar um por um, por tópico, onde deixar cada lançamento.`:'🎉 Tudo deste documento já está no app.'}`;
+  const queue=Object.values(groups).flat(); let k=0, stats={exp:0,bill:0,inc:0,skip:0};
+  const accOpts=sel=>`<option value="" ${!sel?'selected':''}>${isCard?'Cartão (não mexe no saldo agora)':'Não mexer em saldo de banco'}</option>`+db.accounts.map(a=>`<option value="${a.id}" ${sel===a.id?'selected':''}>${esc(a.name)}</option>`).join('');
+  const next=()=>{
+    if(k>=queue.length){ if(queue.length){ const b=addBubble('assistant',''); b.innerHTML=`<b>Pronto! Revisei os ${queue.length} lançamentos.</b><br>${stats.exp?`💸 ${stats.exp} gasto${stats.exp>1?'s':''} lançado${stats.exp>1?'s':''}<br>`:''}${stats.bill?`📅 ${stats.bill} conta${stats.bill>1?'s':''} marcada${stats.bill>1?'s':''} como paga${stats.bill>1?'s':''}<br>`:''}${stats.inc?`💵 ${stats.inc} receita${stats.inc>1?'s':''}<br>`:''}${stats.skip?`⏭️ ${stats.skip} pulado${stats.skip>1?'s':''}`:''}`; } render(); return; }
+    const r=queue[k], first=k===0||queue[k-1].topic!==r.topic, left=queue.slice(k).filter(x=>x.topic===r.topic).length;
+    const card=addBubble('assistant',''); card.classList.add('doc-card');
+    const unpaid=billsForMonth(r.date.slice(0,7)).filter(x=>!x.paid);
+    card.innerHTML=`${first?`<div class="doc-topic">📂 ${esc(r.topic)}</div>`:''}
+      <div class="doc-head"><div><b>${esc(r.desc)}</b><span>${fmtD(r.date)} · ${k+1} de ${queue.length}</span></div><b class="num ${r.dir==='in'?'green':'red'}">${r.dir==='in'?'+':'−'}${money(r.amount)}</b></div>
+      <div class="doc-q">Onde deixo ${r.dir==='in'?'essa entrada':'essa despesa'}?</div>
+      ${r.sugBill?`<button class="doc-btn pri" data-d="bill" data-bill="${r.sugBill.id}">📅 É a conta "${esc(r.sugBill.name)}": marcar paga</button>`:''}
+      ${r.sugInc?`<button class="doc-btn pri" data-d="incok" data-inc="${r.sugInc.id}">💵 É "${esc(r.sugInc.name)}": marcar recebida</button>`:''}
+      ${r.dir==='out'?`<div class="doc-form"><div class="doc-cats">${CATS.map(([id,n,e])=>`<button type="button" class="chip ${id===r.cat?'on':''}" data-cat="${id}">${e} ${n}</button>`).join('')}</div>
+        <select class="doc-acc">${accOpts(acc0)}</select>
+        <button class="doc-btn pri" data-d="exp">💸 Lançar como gasto</button>
+        ${left>1?`<button class="doc-btn" data-d="exp-all">Lançar os ${left} de "${esc(r.topic)}" assim</button>`:''}</div>
+        ${unpaid.length&&!r.sugBill?`<div class="doc-row"><select class="doc-bill"><option value="">É uma conta cadastrada…</option>${unpaid.map(x=>`<option value="${x.b.id}">${esc(x.b.name)} · ${money(x.amount)}</option>`).join('')}</select><button class="doc-btn" data-d="bill-sel">Marcar paga</button></div>`:''}`
+      :`<div class="doc-form"><select class="doc-acc">${accOpts(acc0)}</select><button class="doc-btn pri" data-d="inc">💵 Lançar como receita</button>${left>1?`<button class="doc-btn" data-d="inc-all">Lançar os ${left} de "${esc(r.topic)}" assim</button>`:''}</div>`}
+      <button class="doc-btn ghost" data-d="skip">⏭️ Pular (transferência entre minhas contas, estorno…)</button>`;
+    scroll();
+    card.addEventListener('click',e=>{
+      const c=e.target.closest('[data-cat]'); if(c){ card.querySelectorAll('[data-cat]').forEach(x=>x.classList.toggle('on',x===c)); return; }
+      const b=e.target.closest('[data-d]'); if(!b||card.dataset.done) return;
+      const d=b.dataset.d, acc=(card.querySelector('.doc-acc')||{}).value||null, cat=(card.querySelector('[data-cat].on')||{dataset:{cat:r.cat}}).dataset.cat;
+      const method=isCard?'Crédito':'Pix';
+      const doExp=x=>{ db.expenses.push({id:uid(),created:Date.now(),desc:x.desc,amount:x.amount,date:x.date,category:cat,method,tags:[],account:acc}); stats.exp++; };
+      const doInc=x=>{ const inc={id:uid(),name:x.desc,amount:x.amount,type:'unica',month:x.date.slice(0,7),day:+x.date.slice(8),start:null,end:null}; db.incomes.push(inc); db.receipts[inc.id+'|'+inc.month]={at:x.date,amount:x.amount,account:acc}; stats.inc++; };
+      let msg='', n=1;
+      if(d==='exp'){ doExp(r); msg=`💸 ${CAT[cat].emoji} ${CAT[cat].name}${acc?' · '+accById(acc).name:''}`; }
+      else if(d==='exp-all'){ const same=queue.slice(k).filter(x=>x.topic===r.topic&&x.dir==='out'); same.forEach(doExp); n=same.length; msg=`💸 ${n} lançados em ${CAT[cat].emoji} ${CAT[cat].name}${acc?' · '+accById(acc).name:''}`; queue.splice(k,0); same.slice(1).forEach(x=>queue.splice(queue.indexOf(x),1)); }
+      else if(d==='inc'){ doInc(r); msg='💵 Receita lançada'+(acc?' · '+accById(acc).name:''); }
+      else if(d==='inc-all'){ const same=queue.slice(k).filter(x=>x.topic===r.topic&&x.dir==='in'); same.forEach(doInc); n=same.length; msg=`💵 ${n} receitas lançadas`; same.slice(1).forEach(x=>queue.splice(queue.indexOf(x),1)); }
+      else if(d==='bill'||d==='bill-sel'){ const id=d==='bill'?b.dataset.bill:(card.querySelector('.doc-bill')||{}).value; if(!id){ toast('Escolha a conta'); return; } const bb=db.bills.find(x=>x.id===id); db.payments[id+'|'+r.date.slice(0,7)]={at:r.date,amount:r.amount,account:acc||validAcc(bb&&bb.account)}; stats.bill++; msg='📅 Conta "'+(bb?bb.name:'')+'" marcada como paga'; }
+      else if(d==='incok'){ db.receipts[b.dataset.inc+'|'+r.date.slice(0,7)]={at:r.date,amount:r.amount,account:acc}; stats.inc++; msg='💵 Marcada como recebida'; }
+      else if(d==='skip'){ stats.skip++; msg='⏭️ Pulado'; }
+      card.dataset.done='1'; card.classList.add('answered'); card.querySelectorAll('.doc-form,.doc-row,.doc-btn,.doc-q').forEach(x=>x.remove());
+      const ok=document.createElement('div'); ok.className='doc-ok'; ok.textContent=msg; card.append(ok);
+      if(d!=='skip') save();
+      k++; setTimeout(next,250);
+    });
+  };
+  if(todo.length) setTimeout(next,400); else render();
+}
+const fmtD=d=>d.slice(8,10)+'/'+d.slice(5,7);
+
 function openAssistant(q,debtId,ctx){
   const debtsCtx=ctx==='debts'||!!debtId||ui.tab==='debts';
   if(!store.sample){
@@ -1882,15 +2026,15 @@ function openAssistant(q,debtId,ctx){
   }
   const turns=ui.chat=ui.chat||[];
   const sugg=debtsCtx?['Por qual dívida eu começo?','Quanto consigo oferecer por mês sem apertar?','Escreva uma mensagem para pedir desconto à vista','Meu plano está realista?']
-    :['Como estão minhas finanças este mês?','Onde posso economizar?','Quanto posso gastar por dia até o fim do mês?','Por qual dívida eu começo?'];
+    :['📎 Conferir um extrato ou fatura','Como estão minhas finanças este mês?','Onde posso economizar?','Quanto posso gastar por dia até o fim do mês?','Por qual dívida eu começo?'];
   const body=`<div class="chat-hero">${botSVG()}<div class="st" id="botSt">Pronto para ajudar</div></div><div class="chat" id="chatLog"></div>
     <div class="chips" id="chatSugg" style="padding-top:8px">${sugg.map(s=>`<button class="chip" data-action="chat-q" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-    <div class="chat-input"><textarea rows="1" placeholder="Pergunte ao seu assessor…"></textarea><button aria-label="Enviar">↑</button></div>
+    <div class="chat-input"><button class="attach" aria-label="Enviar extrato, fatura ou boleto" title="Enviar extrato, fatura ou boleto (PDF ou foto)">📎</button><input type="file" class="docFile" accept="application/pdf,.pdf,image/*,.csv,.txt" hidden><textarea rows="1" placeholder="Pergunte ou envie um extrato"></textarea><button class="send" aria-label="Enviar">↑</button></div>
     <p class="hint" style="margin:6px 0 0;padding:0;font-size:12px">Seu assessor lê os dados do app para responder. Ele ajuda a decidir, mas confira os valores antes de fechar acordos.</p>`;
   const sh=openSheet({title:'Seu assessor',body,cancelLabel:'Fechar'}).el;
   const bot=$('.chat-hero .bot',sh), st=$('#botSt',sh); let hapT;
   const mood=(cls,label)=>{ clearTimeout(hapT); bot.classList.remove('thinking','talking','happy'); if(cls) bot.classList.add(cls); st.textContent=label; };
-  const log=$('#chatLog',sh), ta=$('textarea',sh), btn=$('.chat-input button',sh), bodyEl=sh.querySelector('.body');
+  const log=$('#chatLog',sh), ta=$('textarea',sh), btn=$('.chat-input .send',sh), bodyEl=sh.querySelector('.body');
   let ctl=null;
   const add=(role,text)=>{ const b=document.createElement('div'); b.className='bubble '+(role==='user'?'me':'ai'); if(role==='user') b.textContent=text; else b.innerHTML=mdLite(text); log.append(b); bodyEl.scrollTop=bodyEl.scrollHeight; return b; };
   if(!turns.length) add('assistant',debtsCtx?'Oi! Eu vejo suas dívidas, contas, gastos e saldo aqui no app. Posso ajudar a decidir por onde começar, quanto oferecer e como negociar. O que você quer resolver?'
@@ -1920,6 +2064,26 @@ function openAssistant(q,debtId,ctx){
       else if(code!=='cancelled') toast('Não consegui responder agora. Tente de novo.');
     }finally{ ctl=null; btn.textContent='↑'; btn.classList.remove('stop'); if(!bot.classList.contains('happy')) mood('','Pronto para ajudar'); }
   };
+  // 📎 extratos, faturas e boletos
+  const fileIn=$('.docFile',sh);
+  $('.chat-input .attach',sh).onclick=()=>fileIn.click();
+  sh.readDoc=async file=>{
+    if(!file||ctl) return; $('#chatSugg',sh).style.display='none';
+    const ub=add('user',''); ub.textContent='📄 '+file.name; turns.push({role:'user',content:'[enviei o documento '+file.name+']'});
+    const out=add('assistant',''); out.classList.add('wait'); out.textContent='Lendo o documento…'; mood('thinking','Lendo o documento…');
+    ctl={abort(){}}; btn.disabled=true;
+    try{
+      const res=await analyzeDoc(file,t=>{ out.textContent=t; st.textContent=t; });
+      out.remove();
+      if(!res.items.length){ add('assistant','Não encontrei lançamentos nesse documento. Confira se é o extrato, a fatura ou o boleto certo, ou mande o PDF original do banco.'); }
+      else { mood('talking','Revisando com você'); startDocReview(sh,res,file.name,add,()=>{ bodyEl.scrollTop=bodyEl.scrollHeight; }); turns.push({role:'assistant',content:`[li o documento: ${res.items.length} lançamentos]`}); }
+    }catch(e){ out.classList.remove('wait'); out.textContent=(e&&e.message)||'Não consegui ler esse documento. Tente de novo.'; if(e&&e.code==='rate_limited') out.textContent='Muitos pedidos seguidos. Tente de novo daqui a pouco.'; }
+    finally{ ctl=null; btn.disabled=false; if(!bot.classList.contains('talking')) mood('','Pronto para ajudar'); setTimeout(()=>mood('','Pronto para ajudar'),2500); }
+  };
+  fileIn.onchange=()=>{ const f=fileIn.files[0]; fileIn.value=''; sh.readDoc(f); };
+  sh.addEventListener('dragover',e=>{ e.preventDefault(); sh.classList.add('drop'); });
+  sh.addEventListener('dragleave',e=>{ if(e.target===sh) sh.classList.remove('drop'); });
+  sh.addEventListener('drop',e=>{ e.preventDefault(); sh.classList.remove('drop'); const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) sh.readDoc(f); });
   if(q){ ta.value=q; sh.sendChat(); }
 }
 
@@ -2150,7 +2314,7 @@ const actions={
   'debt-del':el=>confirmDanger('A dívida sai do painel. Contas de acordo já criadas continuam em Contas.','Excluir dívida',()=>{ db.debts=db.debts.filter(d=>d.id!==el.dataset.id); save(); while(sheets.length) closeSheet(sheets[sheets.length-1]); render(); toast('Dívida excluída'); }),
   'assistant':el=>openAssistant(el.dataset.q||'', el.dataset.id||'', el.dataset.ctx||''),
   'advisor-next':()=>{ ui.tipIdx=(ui.tipIdx||0)+1; render(); },
-  'chat-q':el=>{ const sh=el.closest('.sheet'); const ta=$('textarea',sh); ta.value=el.dataset.q; sh.sendChat(); },
+  'chat-q':el=>{ const sh=el.closest('.sheet'); if(/^📎/.test(el.dataset.q)){ $('.docFile',sh).click(); return; } const ta=$('textarea',sh); ta.value=el.dataset.q; sh.sendChat(); },
   'add-inline-tag':el=>{ const box=el.closest('.field'); const inp=$('[data-newtag]',box); const t=createTag(inp.value); if(!t) return;
     const sel=[...getTags(box),t.id]; $('.tagpicks',box).innerHTML=tagPicks(sel); inp.value=''; },
   'del-bill':el=>confirmDanger('A conta e o histórico de pagamentos serão apagados.','Excluir conta',()=>{ const id=el.dataset.id; db.bills=db.bills.filter(x=>x.id!==id); Object.keys(db.payments).forEach(k=>{if(k.startsWith(id+'|')) delete db.payments[k];}); save(); closeSheet(sheets[sheets.length-1]); render(); refreshTagDetails(); toast('Conta excluída'); }),

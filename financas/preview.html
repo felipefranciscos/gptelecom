@@ -252,6 +252,18 @@ const SCEN=[
     await step('Escolhendo Claro: o app fica claro',async()=>{ await tap(W().document.querySelector('#view [data-action=theme][data-v=light]')); await sleep(700); expect(W().document.documentElement.dataset.theme==='light','tema'); expect(W().getComputedStyle(W().document.body).backgroundColor!=='rgb(0, 0, 0)','fundo continua preto'); });
     await step('Voltando para Sistema',async()=>{ await tap(W().document.querySelector('#view [data-action=theme][data-v=system]')); await sleep(700); expect(!W().document.documentElement.dataset.theme,'tema ficou fixo'); expect(W().document.querySelector('#view [data-action=theme][data-v=system]').classList.contains('on'),'botão Sistema não marcado'); });
   }},
+  {id:'extrato',name:'Assessor confere o extrato',desc:'Envia um extrato e lança o que falta, linha por linha',run:async()=>{
+    await step('Abrindo o app com dados de exemplo',()=>fresh());
+    await step('Abrindo o assessor (com IA de teste)',async()=>{ const w=W(); w.eval(`(()=>{ const T=today(); const f=async()=>({text:'ok'}); f.limits=async()=>({images:true}); f.json=async()=>{ await new Promise(r=>setTimeout(r,500)); return {tipo:'extrato',banco:'Nubank',periodo:'dezembro',itens:[
+      {data:T,descricao:'Almoço',valor:32.9,sentido:'saida',categoria:'alimentacao',topico:'Comida e delivery'},
+      {data:T,descricao:'Pix Lanche Nota 10',valor:32,sentido:'saida',categoria:'alimentacao',topico:'Comida e delivery'},
+      {data:T,descricao:'Netflix',valor:39.9,sentido:'saida',categoria:'assinaturas',topico:'Assinaturas'},
+      {data:T,descricao:'Pix recebido João',valor:150,sentido:'entrada',categoria:'outros',topico:'Pix recebidos'}]}; }; store.sample=f; openAssistant(); })()`); await waitFor('.sheet.show .attach'); await sleep(500); });
+    await step('Enviando o extrato',async()=>{ const w=W(); const sh=w.document.querySelector('.sheet.show'); sh.readDoc(new w.File(['extrato de teste'],'extrato.txt',{type:'text/plain'})); await waitFor('.sheet.show .doc-card'); await sleep(900); const txt=sh.textContent; expect(/1<\/b> já está lançado|já está lançado/.test(txt),'não reconheceu o almoço já lançado'); });
+    await step('Lanche: lançar como gasto no Nubank',async()=>{ await tap(W().document.querySelector('.sheet.show .doc-card:not(.answered) [data-d=exp]')); await sleep(800); expect(W().eval('db.expenses.some(e=>/Lanche/.test(e.desc))'),'lanche não lançado'); });
+    await step('Netflix: pular',async()=>{ await tap(W().document.querySelector('.sheet.show .doc-card:not(.answered) [data-d=skip]')); await sleep(800); });
+    await step('Pix recebido: lançar como receita',async()=>{ await tap(W().document.querySelector('.sheet.show .doc-card:not(.answered) [data-d=inc]')); await sleep(1000); expect(W().eval('db.incomes.some(i=>/João/.test(i.name))'),'receita não lançada'); expect(/Pronto! Revisei/.test(W().document.querySelector('.sheet.show').textContent),'sem resumo final'); });
+  }},
 ];
 
 function renderScen(){
