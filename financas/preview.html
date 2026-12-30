@@ -121,7 +121,7 @@ const W=()=>frame.contentWindow, D=()=>frame.contentDocument;
 function loadApp(){ return new Promise(r=>{ frame.onload=()=>{ applyTheme(); setTimeout(r,250); }; frame.src=APP_SRC+'?preview=1&t='+Date.now(); }); }
 function clearData(){ try{ Object.keys(localStorage).filter(k=>k.startsWith(NS)).forEach(k=>localStorage.removeItem(k)); Object.keys(sessionStorage).filter(k=>k.startsWith(NS)).forEach(k=>sessionStorage.removeItem(k)); }catch(e){} }
 function applyTheme(){ try{ const r=D().documentElement; if(theme) r.dataset.theme=theme; else delete r.dataset.theme; }catch(e){} paintBars(); }
-function paintBars(){ try{ const bg=getComputedStyle(D().body).backgroundColor.match(/\d+/g).map(Number); const dark=(bg[0]*.3+bg[1]*.59+bg[2]*.11)<128;
+function paintBars(){ try{ const bg=getComputedStyle(D().documentElement).backgroundColor.match(/\d+/g).map(Number); const dark=(bg[0]*.3+bg[1]*.59+bg[2]*.11)<128;
   $('#sbar').classList.toggle('dark',dark); $('#homebar').classList.toggle('dark',dark); }catch(e){} }
 setInterval(paintBars,800);
 fetch(APP_SRC).then(r=>r.text()).then(t=>{ const m=t.match(/Minhas Finanças · (v[\d.]+)/); if(m) $('#ver').textContent='Versão do app: '+m[1]; }).catch(()=>{});
@@ -248,8 +248,8 @@ const SCEN=[
   {id:'tema',name:'Modo claro, escuro ou do sistema',desc:'Escolher a aparência em Mais',run:async()=>{
     await step('Abrindo o app com dados de exemplo',()=>fresh());
     await step('Indo em Mais → Aparência',async()=>{ await tap(byText('Mais','#tabbar button')); const b=await waitFor('#view [data-action=theme][data-v=dark]'); b.scrollIntoView({block:'center'}); await sleep(600); });
-    await step('Escolhendo Escuro: o app fica escuro',async()=>{ await tap(W().document.querySelector('#view [data-action=theme][data-v=dark]')); await sleep(700); expect(W().document.documentElement.dataset.theme==='dark','tema '+W().document.documentElement.dataset.theme); expect(W().getComputedStyle(W().document.body).backgroundColor==='rgb(0, 0, 0)','fundo '+W().getComputedStyle(W().document.body).backgroundColor); });
-    await step('Escolhendo Claro: o app fica claro',async()=>{ await tap(W().document.querySelector('#view [data-action=theme][data-v=light]')); await sleep(700); expect(W().document.documentElement.dataset.theme==='light','tema'); expect(W().getComputedStyle(W().document.body).backgroundColor!=='rgb(0, 0, 0)','fundo continua preto'); });
+    await step('Escolhendo Escuro: o app fica escuro',async()=>{ await tap(W().document.querySelector('#view [data-action=theme][data-v=dark]')); await sleep(700); expect(W().document.documentElement.dataset.theme==='dark','tema '+W().document.documentElement.dataset.theme); expect(W().getComputedStyle(W().document.documentElement).backgroundColor==='rgb(0, 0, 0)','fundo '+W().getComputedStyle(W().document.documentElement).backgroundColor); });
+    await step('Escolhendo Claro: o app fica claro',async()=>{ await tap(W().document.querySelector('#view [data-action=theme][data-v=light]')); await sleep(700); expect(W().document.documentElement.dataset.theme==='light','tema'); expect(W().getComputedStyle(W().document.documentElement).backgroundColor!=='rgb(0, 0, 0)','fundo continua preto'); });
     await step('Voltando para Sistema',async()=>{ await tap(W().document.querySelector('#view [data-action=theme][data-v=system]')); await sleep(700); expect(!W().document.documentElement.dataset.theme,'tema ficou fixo'); expect(W().document.querySelector('#view [data-action=theme][data-v=system]').classList.contains('on'),'botão Sistema não marcado'); });
   }},
   {id:'extrato',name:'Assessor confere o extrato',desc:'Envia um extrato e lança o que falta, linha por linha',run:async()=>{
@@ -263,6 +263,12 @@ const SCEN=[
     await step('Lanche: lançar como gasto no Nubank',async()=>{ await tap(W().document.querySelector('.sheet.show .doc-card:not(.answered) [data-d=exp]')); await sleep(800); expect(W().eval('db.expenses.some(e=>/Lanche/.test(e.desc))'),'lanche não lançado'); });
     await step('Netflix: pular',async()=>{ await tap(W().document.querySelector('.sheet.show .doc-card:not(.answered) [data-d=skip]')); await sleep(800); });
     await step('Pix recebido: lançar como receita',async()=>{ await tap(W().document.querySelector('.sheet.show .doc-card:not(.answered) [data-d=inc]')); await sleep(1000); expect(W().eval('db.incomes.some(i=>/João/.test(i.name))'),'receita não lançada'); expect(/Pronto! Revisei/.test(W().document.querySelector('.sheet.show').textContent),'sem resumo final'); });
+  }},
+  {id:'vidro',name:'Visual de vidro',desc:'Liga e desliga o efeito vidro em Mais → Aparência',run:async()=>{
+    await step('Abrindo o app',()=>fresh());
+    await step('Vidro ligado por padrão',async()=>{ expect(!W().document.documentElement.dataset.glass,'vidro deveria estar ligado'); expect(W().getComputedStyle(W().document.querySelector('.tabbar')).backdropFilter.includes('blur'),'barra sem desfoque'); });
+    await step('Desligando o vidro',async()=>{ await tap(W().document.querySelector('[data-tab=more]')); await waitFor('[data-action=glass][data-v=off]'); await tap(W().document.querySelector('[data-action=glass][data-v=off]')); await sleep(300); expect(W().document.documentElement.dataset.glass==='off','não desligou'); });
+    await step('Ligando de novo',async()=>{ await tap(W().document.querySelector('[data-action=glass][data-v=on]')); await sleep(300); expect(!W().document.documentElement.dataset.glass,'não ligou'); });
   }},
 ];
 
